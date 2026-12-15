@@ -9,15 +9,15 @@ extension Notification.Name {
 struct MainView: View {
     enum Step: String, CaseIterable {
         case photos = "Photos", capture = "Reconstruction"
-        case viewer = "Viewer", scale = "Auto Scale", tools = "Tools"
+        case viewer = "3D Model", export = "Export", tools = "Tools"
 
         var shortcut: KeyEquivalent {
             switch self {
             case .photos: "1"
             case .capture: "2"
             case .viewer: "3"
-            case .scale: "4"
-            case .tools: "5"
+            case .export: "5"
+            case .tools: "6"
             }
         }
 
@@ -25,14 +25,14 @@ struct MainView: View {
             switch self {
             case .photos: "photo.stack"
             case .capture: "cube.transparent"
-            case .viewer: "view.3d"
-            case .scale: "qrcode.viewfinder"
+            case .viewer: "cube"
+            case .export: "square.and.arrow.up"
             case .tools: "wrench.and.screwdriver"
             }
         }
     }
     enum Tool: String, CaseIterable {
-        case rename = "OBJ Renamer", structure = "Folder Structure", bone = "Bone Folder", readme = "README Generator", upload = "Dataverse Upload", markers = "Print QR markers"
+        case markers = "Print QR markers", rename = "OBJ Renamer", structure = "Folder Structure", bone = "Bone Folder", readme = "README Generator", upload = "Dataverse Upload"
         var symbol: String {
             switch self {
             case .rename: "pencil.line"
@@ -47,7 +47,7 @@ struct MainView: View {
     @Observable final class Navigation {
         var step = Step.photos
         var tool = Tool.rename
-        var showViewer = true
+        var showingQR = false
 
         func openTool(_ entry: Tool) {
             tool = entry
@@ -68,22 +68,24 @@ struct MainView: View {
     @EnvironmentObject var readme: ReadmeGeneratorViewModel
     @EnvironmentObject var folders: FolderStructureViewModel
 
+    private func chooseModel() {
+        viewer.chooseModel()
+        if viewer.pending != nil {
+            navigation.showingQR = false
+            step = .viewer
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Menu {
-                    ForEach(ViewerViewModel.formats, id: \.self) { format in
-                        Button(format.uppercased()) { viewer.export(format: format) }
-                    }
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .disabled(!viewer.canExport)
-                .accessibilityIdentifier("viewer.export")
-                Divider().frame(height: 20).padding(.horizontal, 6)
                 ForEach(Step.allCases, id: \.self) { item in
                     let requirement = prerequisite(for: item)
-                    Button { step = item } label: {
+                    if item == .tools { Divider().frame(height: 20).padding(.horizontal, 4) }
+                    Button {
+                        if item == .viewer && step == .viewer { navigation.showingQR = false }
+                        step = item
+                    } label: {
                         HStack(spacing: 5) {
                             Label(LocalizedStringKey(item.rawValue), systemImage: item.symbol)
                                 .lineLimit(1)
@@ -113,26 +115,14 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 920, minHeight: 650)
-        .inspector(isPresented: Binding(
-            get: { navigation.showViewer && step != .viewer },
-            set: { if step != .viewer { navigation.showViewer = $0 } }
-        )) {
-            ViewerTabView(model: viewer)
-                .inspectorColumnWidth(min: 450, ideal: 680, max: 1000)
+        .onReceive(NotificationCenter.default.publisher(for: .openDataverseUpload)) { _ in
+            if !UploadState.shared.busy { UploadState.shared.section = .configuration }
+            navigation.openTool(.upload)
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { navigation.showViewer.toggle() } label: {
-                    Label("Viewer", systemImage: "sidebar.right")
-                }
-                .accessibilityIdentifier("viewer.toggle")
-                .disabled(step == .viewer)
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .openDataverseUpload)) { _ in navigation.openTool(.upload) }
         .onReceive(NotificationCenter.default.publisher(for: .openModel)) { note in open(note, automatic: false) }
         .onReceive(NotificationCenter.default.publisher(for: .autoScaledModel)) { note in open(note, automatic: true) }
         .onChange(of: viewer.sourceRevision) {
+            navigation.showingQR = false
             guard let url = viewer.source else { scale.objURL = nil; return }
             if url.pathExtension.lowercased() == "obj" { scale.setOBJ(url: url) }
             else { scale.objURL = nil }
@@ -154,15 +144,32 @@ struct MainView: View {
     private var workspace: some View {
             switch step {
             case .photos:
-                PhotoReview(session: photos)
+                PhotoReview(session: photos, chooseModel: chooseModel,
+                            configure: { step = .capture }, markers: { navigation.openTool(.markers) })
             case .capture:
-                PhotogrammetryTabView(viewModel: capture).environmentObject(photos)
-            case .viewer: ViewerTabView(model: viewer)
-            case .scale: AutoScaleTabView()
+                PhotogrammetryTabView(viewModel: capture, review: { step = .photos }).environmentObject(photos)
+            case .viewer:
+                if navigation.showingQR && scale.objURL != nil {
+                    AutoScaleTabView(back: { navigation.showingQR = false }, manual: {
+                        navigation.showingQR = false
+                        viewer.control("tool", value: "Calibrate")
+                    }, markers: { navigation.openTool(.markers) })
+                } else {
+                    ViewerTabView(model: viewer) { navigation.showingQR = true }
+                }
+            case .export:
+                ExportWorkspace(viewer: viewer, chooseModel: chooseModel) {
+                    UploadState.shared.section = .configuration
+                    navigation.openTool(.upload)
+                }
             case .tools:
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Tool.allCases, id: \.self) { entry in
+                            if entry == .markers { toolHeading("Before capture") }
+                            if entry == .rename { toolHeading("File preparation") }
+                            if entry == .bone { toolHeading("Zoo") }
+                            if entry == .upload { toolHeading("Publication") }
                             Button { navigation.openTool(entry) } label: {
                                 Label(LocalizedStringKey(entry.rawValue), systemImage: entry.symbol)
                                     .lineLimit(2)
@@ -189,7 +196,8 @@ struct MainView: View {
                         case .structure: FolderStructureTabView()
                         case .bone: BoneFolderTabView()
                         case .readme: ReadmeGeneratorTabView()
-                        case .upload: DataverseUploadTabView(suggestedFile: viewer.source)
+                        case .upload: DataverseUploadTabView(sourceFiles: viewer.sourceFiles,
+                            export: viewer.lastExport, outdated: viewer.exportOutdated, readme: readme.generatedFile)
                         case .markers: MarkerSheetView()
                         }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -197,18 +205,22 @@ struct MainView: View {
             }
     }
 
+    private func toolHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.leading, 10).padding(.top, 8)
+    }
+
     private func prerequisite(for step: Step) -> LocalizedStringKey? {
         switch step {
         case .capture where !capture.isProcessing && !photos.photos.contains(where: \.selected):
             "Select photos for reconstruction."
-        case .scale where scale.objURL == nil && viewer.source?.pathExtension.lowercased() != "obj":
-            "Open an OBJ model to use automatic scaling."
         default: nil
         }
     }
 
     private func open(_ note: Notification, automatic: Bool) {
         if let url = note.object as? URL {
+            navigation.showingQR = false
             viewer.open(url, automatic: automatic)
             step = .viewer
         }
@@ -238,5 +250,84 @@ private struct WorkspaceTabStyle: ButtonStyle {
             }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+    }
+}
+
+private struct ExportWorkspace: View {
+    @ObservedObject var viewer: ViewerViewModel
+    let chooseModel: () -> Void
+    let prepareUpload: () -> Void
+    @ObservedObject private var upload = UploadState.shared
+
+    private var formatDescription: LocalizedStringKey {
+        switch viewer.exportFormat {
+        case "obj": "OBJ: mesh with materials and available textures."
+        case "glb": "GLB · Binary glTF with embedded materials and textures."
+        case "gltf": "glTF: model and materials for 3D applications and the web."
+        case "ply": "PLY: mesh without image textures or material assignments."
+        case "stl": "STL: geometry only, useful for 3D printing."
+        case "usdz": "USDZ: model and materials for Apple applications."
+        case "3mf": "3MF: mesh with colors and diffuse textures for 3D printing."
+        default: ""
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section("Model to export") {
+                if let source = viewer.source {
+                    LabeledContent("Model", value: source.lastPathComponent)
+                        .textSelection(.enabled)
+                } else {
+                    Button("Open model…", systemImage: "folder", action: chooseModel)
+                        .accessibilityIdentifier("export.open")
+                }
+                if viewer.needsSaving {
+                    Label("Temporary · Export to keep", systemImage: "clock").foregroundStyle(.orange)
+                }
+                if viewer.source != nil && !viewer.calibrated {
+                    Label("Scale unverified. Check the units before using this file for measurements.",
+                          systemImage: "ruler").foregroundStyle(.secondary)
+                }
+            }
+            if viewer.source != nil {
+                Section("Export options") {
+                    Picker("File format", selection: $viewer.exportFormat) {
+                        ForEach(ViewerViewModel.formats, id: \.self) { item in
+                            Text(item.uppercased()).tag(item)
+                        }
+                    }.accessibilityIdentifier("export.format")
+                    Text(formatDescription).foregroundStyle(.secondary)
+                    Button("Export", systemImage: "square.and.arrow.up") {
+                        viewer.export(format: viewer.exportFormat)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!viewer.canExport || viewer.exporting)
+                    .accessibilityIdentifier("viewer.export")
+                    if viewer.exporting { ProgressView().controlSize(.small) }
+                    if !viewer.exportStatus.isEmpty {
+                        Text(viewer.exportStatus).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
+            if let result = viewer.lastExport {
+                Section("Last export") {
+                    Text(result.file.lastPathComponent).font(.headline).textSelection(.enabled)
+                    Text(result.file.deletingLastPathComponent().path).foregroundStyle(.secondary).textSelection(.enabled)
+                    if viewer.exportOutdated {
+                        Label("Model edited since export", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    HStack {
+                        Button("Show in Finder", systemImage: "folder") {
+                            NSWorkspace.shared.activateFileViewerSelecting(result.files)
+                        }
+                        Button("Prepare Dataverse upload", systemImage: "icloud.and.arrow.up", action: prepareUpload)
+                            .disabled(upload.busy)
+                            .accessibilityIdentifier("export.dataverse")
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }

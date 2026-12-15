@@ -74,13 +74,13 @@ final class SettingsManager: ObservableObject {
 
         storedDataversePersistentId = AppStorage(wrappedValue: "", Keys.dataversePersistentId)
         storedDataverseExcludeRegex = AppStorage(wrappedValue: #"^\..*"#, Keys.dataverseExcludeRegex)
-        storedDataverseUseDirectUpload = AppStorage(wrappedValue: false, Keys.dataverseUseDirectUpload)
+        storedDataverseUseDirectUpload = AppStorage(wrappedValue: true, Keys.dataverseUseDirectUpload)
         storedDataverseResumeOnFailure = AppStorage(wrappedValue: true, Keys.dataverseResumeOnFailure)
         storedDataverseMaxRetryAttempts = AppStorage(wrappedValue: 5, Keys.dataverseMaxRetryAttempts)
         storedDataverseInitialBackoffSeconds = AppStorage(wrappedValue: 2, Keys.dataverseInitialBackoffSeconds)
         storedDataverseIndexRefreshIntervalSeconds = AppStorage(wrappedValue: 30, Keys.dataverseIndexRefreshIntervalSeconds)
         storedDataverseIndexRefreshEveryNFiles = AppStorage(wrappedValue: 10, Keys.dataverseIndexRefreshEveryNFiles)
-        storedDataverseUseChecksumForDuplicates = AppStorage(wrappedValue: false, Keys.dataverseUseChecksumForDuplicates)
+        storedDataverseUseChecksumForDuplicates = AppStorage(wrappedValue: true, Keys.dataverseUseChecksumForDuplicates)
         datasetContextPersistentId = AppStorage(wrappedValue: "", Keys.datasetContextPersistentId)
         didMigrateDVUSettings = AppStorage(wrappedValue: false, Keys.didMigrateDVU)
 

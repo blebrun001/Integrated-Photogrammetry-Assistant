@@ -5,7 +5,10 @@ import Foundation
 import SwiftUI
 
 class ReadmeGeneratorViewModel: ObservableObject {
-    @Published var folder: URL? = nil
+    @Published var generatedFile: URL?
+    @Published var folder: URL? = nil {
+        didSet { if folder != oldValue { generatedFile = nil } }
+    }
     @Published var datasetTitle: String = ""
     @Published var authorship: String = "Brice Lebrun"
     @Published var contact: String = "blebrun@iphes.cat"

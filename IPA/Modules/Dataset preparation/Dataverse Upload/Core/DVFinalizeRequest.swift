@@ -10,15 +10,19 @@ public struct DVFinalizeRequest: Encodable {
     public let directoryLabel: String?
     public let description: String?
 
+    public let checksum: [String: String]?
+
     public init(storageIdentifier: String,
                 fileName: String,
                 mimeType: String?,
                 directoryLabel: String? = nil,
-                description: String? = nil) {
+                description: String? = nil,
+                sha256: String? = nil) {
         self.storageIdentifier = storageIdentifier
         self.fileName = fileName
         self.mimeType = mimeType
         self.directoryLabel = directoryLabel
         self.description = description
+        checksum = sha256.map { ["@type": "SHA-256", "@value": $0] }
     }
 }

@@ -27,9 +27,10 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     t.after(()=>browser.close());
     const page = await browser.newPage();
-    let lastSave, decision = 'copy';
+    let lastSave, nativeState, decision = 'copy';
     const confirmations = [];
     await page.exposeFunction('viewerMessage',message=>{
+        if (message.action === 'viewerState') nativeState = message.state;
         if (message.action === 'confirm') {
             confirmations.push(message.text);
             if (message.ext) return decision;
@@ -48,8 +49,7 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         assert.equal(await page.locator('#status').textContent(),'Model loaded.');
     };
     const save = async ext => {
-        await page.selectOption('#format',ext);
-        await page.evaluate(()=>document.querySelector('#save').onclick());
+        await page.evaluate(ext=>window.ipaExport(ext),ext);
         assert.equal(await page.locator('#status').textContent(),'Model saved.');
         assert.equal(lastSave.ext,ext);
     };
@@ -147,19 +147,54 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
     await save('obj'); assert(bounds()[0]>0.1);
 
     await open('test.obj');
+    await save('obj');
+    assert(Math.abs(bounds()[2]) < 1e-6);
+    await page.evaluate(()=>document.querySelector('#illustrate').onclick());
+    const originalFront = lastSave.data;
+    await page.evaluate(()=>{ window.ipaNative = true; });
+    const viewport = page.locator('#viewport');
+    const box = await viewport.boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down({button:'right'});
+    await page.mouse.move(box.x+box.width/2+45,box.y+box.height/2+20);
+    await page.mouse.up({button:'right'});
+    await viewport.dispatchEvent('wheel',{deltaY:-180});
+    await page.addStyleTag({content:'#status {display:none}'});
+    const beforeFront = await viewport.screenshot();
+    await page.evaluate(()=>window.ipaControl('set-front',null,null));
+    const afterFront = await viewport.screenshot();
+    assert(beforeFront.equals(afterFront), 'setting front preserves the zoomed and panned view');
+    assert.equal(nativeState.calibrated,true);
+    assert.equal(nativeState.canUndo,true);
+    assert(nativeState.revision > 0);
+    await save('obj');
+    assert(bounds()[2] > 0.1, 'setting front changes exported geometry');
+    await page.evaluate(()=>document.querySelector('#illustrate').onclick());
+    assert.notEqual(lastSave.data, originalFront, 'front illustration follows model orientation');
+    await page.click('#undo');
+    await save('obj');
+    assert.equal(nativeState.revision,0);
+    assert(Math.abs(bounds()[2]) < 1e-6, 'orientation can be undone');
     for (const mode of ['Orthographic view','Multiview plate','Cross section','Silhouette','Profile']) {
         await page.selectOption('#doc',mode);
         await page.evaluate(()=>document.querySelector('#illustrate').onclick());
         assert.equal(lastSave.ext,'png');
         const png = files.get('/saved.png');
         assert.equal(png.readUInt32BE(16),mode === 'Multiview plate' ? 3600 : 1200);
+        const cornerAlpha = await page.evaluate(async base64=>{
+            const img = new Image(); img.src = 'data:image/png;base64,'+base64; await img.decode();
+            const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
+            const ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0);
+            return ctx.getImageData(img.width-1,img.height-1,1,1).data[3];
+        },lastSave.data);
+        assert.equal(cornerAlpha,0,mode+' transparent background');
         const barPixels = await page.evaluate(async base64=>{
             const img = new Image(); img.src = 'data:image/png;base64,'+base64; await img.decode();
             const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
             const ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0);
             const row = ctx.getImageData(32,1167,300,1).data;
             let width = 0;
-            while (width < 300 && row[width*4]<128) width++;
+            while (width < 300 && row[width*4+3]>0 && row[width*4]<128) width++;
             return width;
         },lastSave.data);
         // A 0.5 cm bar with a square of side 2 cm in a 1.12-diagonal orthographic field.
@@ -189,7 +224,7 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
     assert(confirmations.at(-1).includes('Scale unverified'));
     decision = false;
     lastSave = null;
-    await page.evaluate(()=>document.querySelector('#save').onclick());
+    await page.evaluate(()=>window.ipaExport('obj'));
     assert.equal(lastSave,null);
     for (const width of [450,680,1100]) {
         await page.setViewportSize({width,height:650});

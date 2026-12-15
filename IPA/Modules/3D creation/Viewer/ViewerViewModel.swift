@@ -5,7 +5,10 @@ import UniformTypeIdentifiers
 /// Only serves the built-in viewer and model resources inside the chosen directory.
 final class ViewerResources: NSObject, WKURLSchemeHandler {
     var source: URL?
-    var key = UUID().uuidString
+    var key = UUID().uuidString {
+        didSet { companions.removeAll() }
+    }
+    private(set) var companions = Set<URL>()
     private var promptedKey: String?
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         do {
@@ -26,6 +29,10 @@ final class ViewerResources: NSObject, WKURLSchemeHandler {
                 promptedKey = key
                 guard let folder = source?.deletingLastPathComponent(), Self.grantFolder(folder) else { throw error }
                 data = try Data(contentsOf: file, options: .mappedIfSafe)
+            }
+            if parts.first == key, source?.pathExtension.lowercased() == "obj",
+               ["mtl", "png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "exr"].contains(file.pathExtension.lowercased()) {
+                companions.insert(file)
             }
             let mime = file.pathExtension == "js" ? "text/javascript" : UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: nil))
@@ -62,7 +69,32 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
     let web: WKWebView
     @Published private(set) var sourceRevision = 0
     @Published private(set) var source: URL?
+    @Published private(set) var sourceFiles: [URL] = []
+    struct ModelExport: Equatable {
+        let file: URL
+        let assets: [URL]
+        let revision: Int
+        var files: [URL] { [file] + assets }
+    }
+
+    @Published var exportFormat = "obj"
+    @Published private(set) var lastExport: ModelExport?
+    @Published private(set) var exporting = false
+    @Published private(set) var exportStatus = ""
+    @Published private(set) var temporary = false
+    private var revision: Int { viewerState["revision"] as? Int ?? 0 }
+    var exportOutdated: Bool { lastExport.map { $0.revision != revision } ?? false }
+    var needsSaving: Bool { temporary && (lastExport == nil || exportOutdated) }
+    var calibrated: Bool { viewerState["calibrated"] as? Bool == true }
+
+    func chooseModel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = Self.formats.compactMap { UTType(filenameExtension: $0) }
+        if panel.runModal() == .OK, let url = panel.url { open(url) }
+    }
+
     @Published var status = ""
+    @Published private(set) var viewerState: [String: Any] = [:]
     @Published private(set) var pending: URL?
     var canExport: Bool { ready && source != nil && pending == nil }
     @Published private var ready = false
@@ -78,6 +110,8 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
             let script = WKUserScript(source: "window.ipaStrings = " + json, injectionTime: .atDocumentStart, forMainFrameOnly: true)
             config.userContentController.addUserScript(script)
         }
+        let nativeScript = WKUserScript(source: "window.ipaNative = true; document.documentElement.setAttribute('data-native', 'true');", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        config.userContentController.addUserScript(nativeScript)
         config.websiteDataStore = .nonPersistent()
         config.setURLSchemeHandler(resources, forURLScheme: "ipaasset")
         web = WKWebView(frame: .zero, configuration: config)
@@ -95,6 +129,11 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
         resources.key = UUID().uuidString
         pending = nil
         source = nil
+        sourceFiles = []
+        lastExport = nil
+        exportStatus = ""
+        temporary = false
+        viewerState = [:]
         sourceRevision += 1
         status = String(localized: "The viewer restarted. Reopen the last saved model. Unsaved edits were lost.")
         webView.load(URLRequest(url: URL(string: "ipaasset://local/viewer.html")!))
@@ -109,6 +148,7 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
     }
 
     func open(_ url: URL, automatic: Bool = false) {
+        guard !exporting else { return }
         status = ""
         pending = url
         self.automatic = automatic
@@ -117,14 +157,27 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
         load()
     }
 
-    func export(format: String) {
-        guard canExport, Self.formats.contains(format) else { return }
+    func control(_ id: String, value: Any? = nil, index: Int? = nil) {
         Task {
             do {
-                _ = try await web.callAsyncJavaScript(
-                    "document.getElementById('format').value = format; await document.getElementById('save').onclick();",
-                    arguments: ["format": format], in: nil, contentWorld: .page)
+                _ = try await web.callAsyncJavaScript("await window.ipaControl(id, value, index)",
+                    arguments: ["id": id, "value": value ?? NSNull(), "index": index ?? NSNull()],
+                    in: nil, contentWorld: .page)
             } catch { status = error.localizedDescription }
+        }
+    }
+
+    func export(format: String) {
+        guard canExport, !exporting, Self.formats.contains(format) else { return }
+        exporting = true
+        exportStatus = ""
+        Task {
+            defer { exporting = false }
+            do {
+                _ = try await web.callAsyncJavaScript(
+                    "await window.ipaExport(format);",
+                    arguments: ["format": format], in: nil, contentWorld: .page)
+            } catch { exportStatus = error.localizedDescription }
         }
     }
 
@@ -140,6 +193,11 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
                 let result = try await web.callAsyncJavaScript("return await window.ipaOpen(path, calibrated)", arguments: arguments, in: nil, contentWorld: .page)
                 guard key == resources.key else { return }
                 if result as? Bool == true {
+                    lastExport = nil
+                    exportStatus = ""
+                    exportFormat = "obj"
+                    temporary = isTemporary(pending)
+                    sourceFiles = [pending] + resources.companions.sorted { $0.path < $1.path }
                     source = pending
                     sourceRevision += 1
                 }
@@ -148,14 +206,33 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
         }
     }
 
+    private func isTemporary(_ url: URL) -> Bool {
+        let base = FileManager.default.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath().path
+        return url.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(base + "/IPA-Reconstruction-")
+    }
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.host == "local",
               let info = message.body as? [String: Any], let action = info["action"] as? String else { replyHandler(nil, "Invalid viewer request"); return }
+        if action == "viewerState", let state = info["state"] as? [String: Any] {
+            viewerState = state
+            replyHandler(true, nil)
+            return
+        }
+        if action == "viewerStatus", let text = info["text"] as? String {
+            if exporting {
+                exportStatus = text == String(localized: "Model saved.") ? "" : text
+            } else {
+                status = text
+            }
+            replyHandler(true, nil)
+            return
+        }
         if action == "ready" { ready = true; replyHandler(true, nil); load(); return }
         if action == "confirm" {
             let alert = NSAlert()
             alert.messageText = info["text"] as? String ?? ""
-            if let ext = info["ext"] as? String, let source, ext == source.pathExtension.lowercased() {
+            if let ext = info["ext"] as? String, let source, !isTemporary(source), ext == source.pathExtension.lowercased() {
                 alert.informativeText = source.lastPathComponent
                 alert.addButton(withTitle: String(localized: "New version…"))
                 alert.addButton(withTitle: String(localized: "Replace original…"))
@@ -175,7 +252,7 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
         guard action == "save", canExport, let source, let ext = info["ext"] as? String,
               (Self.formats + ["png"]).contains(ext), let payload = info["data"] as? String, let data = Data(base64Encoded: payload), !data.isEmpty else { replyHandler(nil, "Invalid export"); return }
         let panel = NSSavePanel()
-        panel.directoryURL = source.path.hasPrefix(FileManager.default.temporaryDirectory.path)
+        panel.directoryURL = isTemporary(source)
             ? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             : source.deletingLastPathComponent()
         // The system save panel confirms overwrites and grants sandbox access.
@@ -183,7 +260,7 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
             panel.directoryURL = source.deletingLastPathComponent()
             panel.nameFieldStringValue = source.lastPathComponent
         } else {
-            panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + "-edited." + ext
+            panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (isTemporary(source) ? "." : "-edited.") + ext
         }
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         guard panel.runModal() == .OK, let destination = panel.url else { replyHandler(false, nil); return }
@@ -200,8 +277,13 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
                 created.append(url)
             }
             try data.write(to: destination, options: .atomic)
-            if destination.standardizedFileURL == source.standardizedFileURL { sourceRevision += 1 }
-            status = destination.lastPathComponent
+            if destination.standardizedFileURL == source.standardizedFileURL, let lastExport {
+                sourceFiles = lastExport.files
+                sourceRevision += 1
+            }
+            if ext != "png" {
+                lastExport = ModelExport(file: destination, assets: created.sorted { $0.path < $1.path }, revision: revision)
+            }
             replyHandler(true, nil)
         } catch {
             for url in created { try? FileManager.default.removeItem(at: url) }

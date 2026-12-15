@@ -25,9 +25,7 @@ enum DataverseAPI {
     }
 
     static func finalizeURL(server: URL, persistentId: String) throws -> URL {
-        guard let url = URL(string: "/api/datasets/:persistentId/add", relativeTo: server) else {
-            throw DVError.invalidServerURL
-        }
+        let url = server.appendingPathComponent("api/datasets/:persistentId/add")
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
             throw DVError.invalidServerURL
         }
@@ -36,10 +34,9 @@ enum DataverseAPI {
         return finalURL
     }
 
-    static func listFilesURL(server: URL, persistentId: String) throws -> URL {
-        guard let base = URL(string: "/api/datasets/:persistentId/versions/:draft/files", relativeTo: server) else {
-            throw DVError.invalidServerURL
-        }
+    static func listFilesURL(server: URL, persistentId: String, latest: Bool = false) throws -> URL {
+        let version = latest ? ":latest" : ":draft"
+        let base = server.appendingPathComponent("api/datasets/:persistentId/versions/\(version)/files")
         guard var comps = URLComponents(url: base, resolvingAgainstBaseURL: true) else {
             throw DVError.invalidServerURL
         }
@@ -49,9 +46,7 @@ enum DataverseAPI {
     }
 
     static func multipartUploadURL(server: URL, persistentId: String) throws -> URL {
-        guard let base = URL(string: "/api/datasets/:persistentId/add", relativeTo: server) else {
-            throw DVError.invalidServerURL
-        }
+        let base = server.appendingPathComponent("api/datasets/:persistentId/add")
         guard var comps = URLComponents(url: base, resolvingAgainstBaseURL: true) else {
             throw DVError.invalidServerURL
         }
@@ -64,10 +59,13 @@ enum DataverseAPI {
         do {
             let response = try JSONDecoder().decode(DVListFilesResponse.self, from: data)
             guard response.status.uppercased() == "OK" else { throw DVError.notOKStatus(response.status) }
-            return response.data.map { item in
-                DVExistingFile(
-                    filename: item.dataFile.filename,
-                    directoryLabel: item.dataFile.directoryLabel,
+            return try response.data.map { item in
+                guard let name = item.label ?? item.dataFile.filename, !name.isEmpty else {
+                    throw DVError.serverError("Missing filename in Dataverse response")
+                }
+                return DVExistingFile(
+                    filename: name,
+                    directoryLabel: item.directoryLabel ?? item.dataFile.directoryLabel,
                     filesize: item.dataFile.filesize,
                     checksum: item.dataFile.checksum?.value,
                     checksumType: item.dataFile.checksum?.type
@@ -87,10 +85,12 @@ struct DVListFilesResponse: Decodable {
     let data: [DVListFileItem]
 }
 struct DVListFileItem: Decodable {
+    let label: String?
+    let directoryLabel: String?
     let dataFile: DVListDataFile
 }
 struct DVListDataFile: Decodable {
-    let filename: String
+    let filename: String?
     let directoryLabel: String?
     let filesize: Int64?
     let checksum: DVListChecksum?
@@ -98,4 +98,10 @@ struct DVListDataFile: Decodable {
 struct DVListChecksum: Decodable {
     let type: String?
     let value: String?
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.singleValueContainer().decode([String: String].self)
+        type = fields["type"] ?? fields["@type"]
+        value = fields["value"] ?? fields["@value"]
+    }
 }

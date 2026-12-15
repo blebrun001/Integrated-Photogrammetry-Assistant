@@ -8,14 +8,12 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
     const sheet = document.createElement('canvas');
     sheet.width = width * views.length; sheet.height = height;
     const ctx = sheet.getContext('2d');
-    ctx.fillStyle = 'white'; ctx.fillRect(0,0,sheet.width,height);
     const box = new T.Box3().setFromObject(root,true);
     const center = box.getCenter(new T.Vector3());
     const span = box.getSize(new T.Vector3()).length() * 1.12;
-    const renderer = new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+    const renderer = new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
     renderer.setSize(width,height,false);
     const scene = new T.Scene();
-    scene.background = new T.Color('white');
     const copy = root.clone();
     scene.add(copy,new T.HemisphereLight(0xffffff,0x888888,2));
     const light = new T.DirectionalLight(0xffffff,2);
@@ -53,8 +51,9 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
                     const input = new Uint8ClampedArray(pixels.data);
                     for (let y=1;y<height-1;y++) for (let x=1;x<width-1;x++) {
                         const i = 4*(y*width+x);
-                        const edge = input[i]<128 && [4,-4,4*width,-4*width].some(offset=>input[i+offset]>=128);
-                        pixels.data.fill(edge ? 20 : 255,i,i+3);
+                        const edge = input[i+3] > 0 && [4,-4,4*width,-4*width].some(offset=>input[i+offset+3] === 0);
+                        pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = edge ? 20 : 0;
+                        pixels.data[i+3] = edge ? 255 : 0;
                     }
                     ctx.putImageData(pixels,index*width,0);
                 }

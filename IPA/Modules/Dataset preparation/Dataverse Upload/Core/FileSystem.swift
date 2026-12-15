@@ -6,23 +6,26 @@ import Foundation
 public enum FileSystem {
     /// Recursively resolve files contained in the provided URLs (files or directories).
     public static func flattenFiles(from urls: [URL]) -> [URL] {
+        (try? scan(urls)) ?? []
+    }
+
+    static func scan(_ urls: [URL]) throws -> [URL] {
         var out: [URL] = []
         let fm = FileManager.default
 
-        func walk(_ u: URL) {
-            var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: u.path, isDirectory: &isDir) else { return }
-            if !isDir.boolValue {
+        func walk(_ u: URL) throws {
+            try Task.checkCancellation()
+            let flags = try u.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey])
+            guard flags.isSymbolicLink != true else { return }
+            if flags.isRegularFile == true {
                 out.append(u)
-                return
-            }
-            // Directory: traverse immediate children while skipping hidden files to avoid noise.
-            if let entries = try? fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
-                for child in entries { walk(child) }
+            } else if flags.isDirectory == true {
+                let children = try fm.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+                for child in children { try walk(child) }
             }
         }
 
-        for u in urls { walk(u) }
+        for u in urls { try walk(u) }
         return out.sorted { $0.path < $1.path }
     }
 
@@ -33,7 +36,7 @@ public enum FileSystem {
         var bestLen = 0
         for base in baseCandidates {
             let basePath = base.standardizedFileURL.path
-            if filePath.hasPrefix(basePath), basePath.count > bestLen {
+            if (filePath == basePath || filePath.hasPrefix(basePath + "/")), basePath.count > bestLen {
                 bestLen = basePath.count
                 bestBase = base
             }

@@ -17,6 +17,9 @@ struct UploadRetryPolicy {
     }
 
     static func isTransient(_ error: Error) -> Bool {
+        if case DVError.badStatusCode(let code) = error {
+            return [408, 429, 500, 502, 503, 504].contains(code)
+        }
         if let urlError = error as? URLError {
             switch urlError.code {
             case .timedOut,

@@ -90,10 +90,10 @@ final class DataverseUploadCoreTests: XCTestCase {
         let index = DataverseDuplicateIndex(files: files)
 
         XCTAssertEqual(DataverseDuplicateIndex.pathKey(directoryLabel: "folder", filename: "file.txt"), "folder/file.txt")
-        XCTAssertTrue(index.canMatchChecksums)
-        XCTAssertEqual(index.match(pathKey: "folder/file.txt", size: 42, checksum: nil), .pathAndSize)
-        XCTAssertEqual(index.match(pathKey: "folder/file.txt", size: 7, checksum: "abc123"), .pathAndChecksum)
-        XCTAssertEqual(index.match(pathKey: "folder/file.txt", size: 7, checksum: "missing"), .none)
+        var row = DVRow(path: "/tmp/example", relative: "folder/file.txt", size: 42, modified: Date(), decision: .ready)
+        XCTAssertEqual(try index.classify(row, verify: false), .unverified)
+        row = DVRow(path: row.path, relative: row.relative, size: 7, modified: Date(), decision: .ready)
+        XCTAssertEqual(try index.classify(row, verify: true), .conflict)
     }
 
     func testRetryPolicyClassifiesTransientErrors() {
@@ -112,8 +112,8 @@ final class DataverseUploadCoreTests: XCTestCase {
         let tail = String(decoding: parts.tail, as: UTF8.self)
 
         XCTAssertTrue(head.contains("--boundary\r\n"))
-        XCTAssertTrue(head.contains("name=\"directoryLabel\""))
-        XCTAssertTrue(head.contains("folder/subfolder"))
+        XCTAssertTrue(head.contains("name=\"jsonData\""))
+        XCTAssertTrue(head.contains("\"directoryLabel\":\"folder/subfolder\""))
         XCTAssertTrue(head.contains("name=\"file\"; filename=\"model.obj\""))
         XCTAssertEqual(tail, "\r\n--boundary--\r\n")
     }

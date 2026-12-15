@@ -11,7 +11,7 @@ while (walker.nextNode()) {
     const node = walker.currentNode, key = node.nodeValue.trim();
     if (key && node.parentElement.tagName !== 'SCRIPT') node.nodeValue = node.nodeValue.replace(key,t(key));
 }
-const status = text => el('status').textContent = t(text);
+const status = text => { el('status').textContent = t(text); if (window.ipaNative) bridge({action:'viewerStatus', text:el('status').textContent}); };
 const bridge = info => window.webkit.messageHandlers.ipa.postMessage(info);
 const canvas = el('viewport');
 const renderer = new T.WebGLRenderer({canvas,antialias:true});
@@ -45,7 +45,9 @@ orbit.addEventListener('change',render);
 const fill = new T.HemisphereLight(0xffffff,0xaaaab0,2.4);
 const key = new T.DirectionalLight(0xffffff,2);
 key.position.set(2,3,4);
-scene.add(fill,key);
+const lighting = new T.Group();
+lighting.add(fill,key);
+scene.add(lighting);
 const wire = new T.MeshBasicMaterial({wireframe:true,color:0xbcc6d0});
 const solid = new T.MeshStandardMaterial({color:0xb3afa7,side:T.DoubleSide});
 const overlay = new T.MeshBasicMaterial({wireframe:true,color:0x222222,transparent:true,opacity:0.45,depthWrite:false});
@@ -121,10 +123,22 @@ function sync() {
     el('undo').disabled = !saved.length;
     el('redo').disabled = !redo.length;
     for (const axis of ['x','y','z']) el(axis).value = +(model.rotation[axis]*180/Math.PI).toFixed(3);
+    if (window.ipaNative) bridge({action:'viewerState', state:{
+        revision, calibration:el('calibration').textContent, extents:el('extents').textContent,
+        reading:el('reading').textContent, hint:el('hint').textContent,
+        canBack:!!picks.length, canAdd:picks.length===2, canApply:!!references.length,
+        canUndo:!!saved.length, canRedo:!!redo.length, calibrated:!!calibrated,
+        editing:!!editing, referenceLength:el('length').value, count:references.length, mean:el('mean').textContent,
+        tool:el('tool').value, display:el('display').value, document:el('doc').value, direction:el('direction').value,
+        slice:el('slice').value, scaleBar:el('bar').checked, resolution:el('resolution').value,
+        spread:el('spread').textContent,
+        references:references.map(ref=>number(ref.cm)+' cm · ×'+number(ref.factor)),
+        x:el('x').value, y:el('y').value, z:el('z').value
+    }});
 
 }
 function captureState(includeReferences) {
-    return {rotation:model.rotation.clone(),scale:model.scale.clone(),calibrated,revision,
+    return {lighting:lighting.quaternion.clone(),rotation:model.rotation.clone(),scale:model.scale.clone(),calibrated,revision,
         references:includeReferences ? references.map(ref=>({...ref})) : null};
 }
 function snapshot(includeReferences=false) {
@@ -137,6 +151,7 @@ function restoreState(from,to) {
     if (!from.length || busy || loading || drag) return;
     const state = from.pop();
     to.push(captureState(state.references !== null));
+    lighting.quaternion.copy(state.lighting);
     model.rotation.copy(state.rotation); model.scale.copy(state.scale);
     calibrated = state.calibrated;
     revision = state.revision;
@@ -159,7 +174,20 @@ for (const axis of ['x','y','z']) {
     };
     label.appendChild(input); el('axes').appendChild(label);
 }
-for (const ext of ['obj','glb','gltf','ply','stl','usdz','3mf']) el('format').add(new Option(ext.toUpperCase(),ext));
+el('set-front').onclick = () => {
+    if (!model || busy || loading || drag) return;
+    snapshot();
+    // Rotate the whole view around the model origin, preserving pan, distance and shading.
+    const rotation = camera.getWorldQuaternion(new T.Quaternion()).invert();
+    model.quaternion.premultiply(rotation);
+    lighting.quaternion.premultiply(rotation);
+    for (const point of [camera.position, orbit.target]) {
+        point.sub(model.position).applyQuaternion(rotation).add(model.position);
+    }
+    orbit.update();
+    clearPicks(); updateDimensions(); sync();
+    status('Front orientation set. Export the model to save it.');
+};
 el('display').onchange = () => { style(el('display').value); render(); };
 el('fit').onclick = () => { if (model) frame(); };
 el('back').onclick = () => {
@@ -205,6 +233,7 @@ el('tool').onchange = () => {
     if (el('tool').value === 'Rotate model') clearPicks();
     sync();
     el('hint').textContent = t({'Measure distance':'Click two surface points.',Calibrate:'Click two points, then add their known distance.', 'Rotate model':'Drag to rotate the model.'}[el('tool').value] || '');
+    if (window.ipaNative) sync();
 };
 for (const button of document.querySelectorAll('#modes button')) button.onclick = () => {
     el('tool').value = button.dataset.mode;
@@ -243,6 +272,7 @@ window.ipaOpen = async (url, automatic) => {
                 }
             });
         }
+        lighting.quaternion.identity();
         model = candidate;
         materials = next;
         persisted = revision = serial = 0; redo = []; drag = null;
@@ -252,7 +282,6 @@ window.ipaOpen = async (url, automatic) => {
         scene.add(model);
         clearPicks(); references = []; listReferences(); saved = []; calibrated = automatic ? 'Auto Scale' : ''; frame();
         el('tool').value = 'Orbit camera'; el('tool').onchange();
-        el('format').value = new URL(url).pathname.split('.').pop().toLowerCase();
         style(el('display').value); el('panel').hidden = false; render();
         status(loaded.missing.length ? 'Missing model resources: '+loaded.missing.join(', ') : 'Model loaded.');
         return true;
@@ -346,9 +375,8 @@ const warnings = {
     gltf:'glTF uses metres. Materials are converted to glTF PBR. Unsupported shader properties may change.',
     usdz:'USDZ uses metres. Materials are converted to USD Preview Surface. Unsupported shader properties may change.'
 };
-el('save').onclick = async () => {
-    if (busy || loading || !model) return;
-    const ext = el('format').value;
+window.ipaExport = async (ext) => {
+    if (busy || loading || !model || !Object.hasOwn(warnings, ext)) return;
     busy = true; el('panel').inert = true;
     try {
         const text = t(warnings[ext]) + (calibrated ? '' : ' '+t('Scale unverified. Check the units before using this file for measurements.'));
@@ -405,3 +433,21 @@ function resize() {
 new ResizeObserver(resize).observe(canvas);
 
 bridge({action:'ready'});
+
+// Native controls invoke the same actions as the browser controls.
+window.ipaControl = async (id, value, index) => {
+    if (busy || loading || !model) return;
+    if (id === 'add-reference') { el('length').value = String(value); el('add').click(); return; }
+    if (id === 'reference-show' || id === 'reference-remove') {
+        el('refs').children[index]?.children[id === 'reference-show' ? 0 : 1]?.click();
+        return;
+    }
+    const node = el(id);
+    if (!node) return;
+    if (value !== null && value !== undefined) {
+        if (node.type === 'checkbox') node.checked = value;
+        else node.value = String(value);
+        if (id !== 'length' && id !== 'slice' && id !== 'bar' && id !== 'resolution') node.dispatchEvent(new Event('change'));
+        if (window.ipaNative) sync();
+    } else if (node.onclick) await node.onclick();
+};

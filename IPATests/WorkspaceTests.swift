@@ -27,6 +27,28 @@ final class WorkspaceTests: XCTestCase {
     }
 
     @MainActor
+    func testCompanionsAndModelChange() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let material = folder.appendingPathComponent("clay.mtl")
+        let mesh = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+        try "newmtl clay\nKd 1 0 0\n".write(to: material, atomically: true, encoding: .utf8)
+        let viewer = ViewerViewModel()
+        for name in ["first.obj", "second.obj"] {
+            let file = folder.appendingPathComponent(name)
+            let prefix = name == "first.obj" ? "mtllib clay.mtl\nusemtl clay\n" : ""
+            try (prefix + mesh).write(to: file, atomically: true, encoding: .utf8)
+            viewer.open(file)
+            for _ in 0..<100 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(viewer.sourceFiles.map(\.lastPathComponent), prefix.isEmpty ? [name] : [name, "clay.mtl"])
+            XCTAssertEqual(viewer.exportFormat, "obj")
+            XCTAssertFalse(viewer.needsSaving)
+            viewer.exportFormat = "glb"
+        }
+    }
+
+    @MainActor
     func testReconstructionFromPhotoSelection() async throws {
         guard let path = ProcessInfo.processInfo.environment["IPA_CAPTURE_FIXTURE"] else {
             throw XCTSkip("Set TEST_RUNNER_IPA_CAPTURE_FIXTURE to a photogrammetry image folder.")
@@ -156,7 +178,7 @@ final class WorkspaceTests: XCTestCase {
         await session.add([folder])
         while session.isAnalyzing { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertEqual(session.photos.count, 8)
-        let review = NSHostingView(rootView: PhotoReview(session: session))
+        let review = NSHostingView(rootView: PhotoReview(session: session, chooseModel: {}, configure: {}, markers: {}))
         review.frame = NSRect(x: 0, y: 0, width: 920, height: 650)
         review.layoutSubtreeIfNeeded()
         XCTAssertLessThanOrEqual(review.fittingSize.width, 920)
@@ -287,7 +309,6 @@ final class WorkspaceTests: XCTestCase {
     @MainActor
     func testNativeNavigationWithoutPhotos() async throws {
         let navigation = MainView.Navigation()
-        navigation.showViewer = false
         let host = NSHostingView(rootView: MainView(navigation: navigation)
             .environmentObject(LanguageManager())
             .environmentObject(PhotogrammetryViewModel())
@@ -302,7 +323,7 @@ final class WorkspaceTests: XCTestCase {
         window.contentView = host
         defer { window.contentView = nil }
         var frames = Set<Data>()
-        for step in [MainView.Step.photos, .viewer, .tools] {
+        for step in [MainView.Step.photos, .viewer, .export, .tools] {
             if step == .tools { navigation.openTool(.markers) }
             else { navigation.step = step }
             try await Task.sleep(for: .milliseconds(150))

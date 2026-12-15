@@ -309,6 +309,7 @@ struct ReadmeGeneratorTabView: View {
                                                        structure: viewModel.structure,
                                                        comments: viewModel.comments,
                                                        outputURL: url)
+                    viewModel.generatedFile = url
                     let template = NSLocalizedString("README generated: %@", comment: "Message when README has been generated")
                     viewModel.resultMessage = String(format: template, url.path)
                 } catch {

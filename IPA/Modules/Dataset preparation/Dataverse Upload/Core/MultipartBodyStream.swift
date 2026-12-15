@@ -13,13 +13,20 @@ enum MultipartBodyStream {
         var head = Data()
         func append(_ s: String) { head.append(Data(s.utf8)) }
 
-        if let dir = directoryLabel, !dir.isEmpty {
+        var metadata = ["fileName": fileName]
+        metadata["directoryLabel"] = directoryLabel
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        if let json = try? encoder.encode(metadata) {
             append("--\(boundary)\r\n")
-            append("Content-Disposition: form-data; name=\"directoryLabel\"\r\n\r\n")
-            append("\(dir)\r\n")
+            append("Content-Disposition: form-data; name=\"jsonData\"\r\n\r\n")
+            head.append(json)
+            append("\r\n")
         }
+        let safeName = fileName.replacingOccurrences(of: "\"", with: "%22")
+            .replacingOccurrences(of: "\r", with: "%0D").replacingOccurrences(of: "\n", with: "%0A")
         append("--\(boundary)\r\n")
-        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n")
+        append("Content-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\n")
         append("Content-Type: application/octet-stream\r\n\r\n")
 
         let tail = Data("\r\n--\(boundary)--\r\n".utf8)
@@ -115,6 +122,7 @@ private final class MultipartOutputWriter: @unchecked Sendable {
                     return false
                 }
                 if !stream.hasSpaceAvailable {
+                    guard stream.streamStatus == .open || stream.streamStatus == .writing else { return false }
                     Thread.sleep(forTimeInterval: 0.005)
                     continue
                 }

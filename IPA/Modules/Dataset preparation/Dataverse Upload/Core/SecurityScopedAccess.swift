@@ -7,6 +7,7 @@ enum SecurityScopedAccess {
     /// Resolve security-scoped URLs from a list of upload items, requesting access for each.
     static func resolveURLs(for items: [UploadItem]) throws -> [URL] {
         var urls: [URL] = []
+        defer { if urls.count < items.count { stopAccess(to: urls) } }
         for it in items {
             if let bm = it.bookmark, !bm.isEmpty {
                 var stale = false

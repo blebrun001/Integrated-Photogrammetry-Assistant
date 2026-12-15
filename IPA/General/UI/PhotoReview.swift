@@ -3,6 +3,9 @@ import QuickLook
 
 struct PhotoReview: View {
     @ObservedObject var session: PhotoSession
+    let chooseModel: () -> Void
+    let configure: () -> Void
+    let markers: () -> Void
     @State private var preview: URL?
     @State private var confirmClear = false
     @State private var dropTargeted = false
@@ -45,8 +48,15 @@ struct PhotoReview: View {
                     detail: Text("Original files stay in their current location."),
                     dropTargeted: dropTargeted
                 ) {
-                    Button("Add photos…", systemImage: "plus", action: choosePhotos)
-                        .buttonStyle(.borderedProminent)
+                    HStack {
+                        Button("Add photos…", systemImage: "plus", action: choosePhotos)
+                            .buttonStyle(.borderedProminent)
+                        Button("Open model…", systemImage: "view.3d", action: chooseModel)
+                            .accessibilityIdentifier("photos.openModel")
+                    }
+                    Text("For QR calibration, include a printed marker in the photos.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Print QR markers", action: markers).buttonStyle(.link)
                 }
             } else {
                 let indices = visible
@@ -97,9 +107,22 @@ struct PhotoReview: View {
                     }
                 }
             }
-            if !session.status.isEmpty {
+            if !session.photos.isEmpty || !session.status.isEmpty {
                 Divider()
-                Text(session.status).font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    let count = session.selected.count
+                    VStack(alignment: .leading, spacing: 3) {
+                        if !session.status.isEmpty { Text(session.status).font(.callout).foregroundStyle(.secondary) }
+                        if count < 2 { Text("Select multiple views of the same subject.") }
+                    }
+                    Spacer()
+                    if count >= 2 {
+                        Label(count.formatted(), systemImage: "photo.stack")
+                        Button("Configure reconstruction", systemImage: "chevron.right", action: configure)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(session.isAnalyzing || session.imports > 0)
+                    }
+                }
             }
         }
         .padding(22)

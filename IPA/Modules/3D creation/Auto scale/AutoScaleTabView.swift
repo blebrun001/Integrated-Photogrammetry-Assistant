@@ -8,33 +8,89 @@ import UniformTypeIdentifiers
 
 struct AutoScaleTabView: View {
     @EnvironmentObject var viewModel: AutoScaleViewModel
+    let back: () -> Void
+    let manual: () -> Void
+    let markers: () -> Void
     @State private var zoomTarget: ZoomTarget? = nil
 
     @State private var confirmScale = false
     @State private var replace = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                fileSelectionSection
-                textureSelectionSection
-                detectionOptionsSection
-                markerTypeSection
-                texturePreviewSection
-                recognizedTextsSection
-                regionPreviewSection
-                measurementSection
-                scalingSection
-
-                if !viewModel.statusMessage.isEmpty {
-                    Text(viewModel.statusMessage)
-                        .font(.callout)
-                        .foregroundColor(.secondary)
+        VStack(spacing: 0) {
+            HStack {
+                Button("3D Model", systemImage: "chevron.left", action: back)
+                Text("QR markers").font(.headline)
+                Spacer()
+                Button("Print QR markers", action: markers)
+                Button("By distance", systemImage: "ruler", action: manual)
+            }.padding(.horizontal, 18).padding(.vertical, 10)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    GroupBox {
+                        VStack(spacing: 10) {
+                            LabeledContent("OBJ File", value: viewModel.objURL?.lastPathComponent ?? "")
+                            Divider()
+                            LabeledContent("Texture") {
+                                if let texture = viewModel.textureURL {
+                                    Text(texture.lastPathComponent).lineLimit(1).truncationMode(.middle).help(texture.path)
+                                    Button("Change…", action: chooseTexture)
+                                } else {
+                                    Text("No texture selected").foregroundStyle(.secondary)
+                                }
+                            }
+                        }.padding(6)
+                    }
+                    if viewModel.scaleFactor != nil { scalingSection }
+                    if viewModel.textureURL != nil {
+                        detectionOptionsSection
+                        if !viewModel.recognizedRegions.isEmpty {
+                            markerTypeSection
+                            recognizedTextsSection
+                            regionPreviewSection
+                        } else if !viewModel.detectionSummary.isEmpty {
+                            Text("Try a different texture or calibrate by distance.")
+                        }
+                        texturePreviewSection
+                    }
+                    DisclosureGroup("Manual measurement (3D units)") {
+                        if viewModel.recognizedRegions.isEmpty { markerTypeSection }
+                        measurementSection
+                    }
                 }
+                .disabled(viewModel.isProcessing)
+                .frame(maxWidth: 700).padding(20).frame(maxWidth: .infinity)
             }
-            .padding()
+            Divider()
+            HStack {
+                if viewModel.isProcessing { ProgressView().controlSize(.small) }
+                Text(viewModel.statusMessage).font(.callout).foregroundStyle(.secondary)
+                    .lineLimit(3).textSelection(.enabled)
+                Spacer()
+                if viewModel.scaleFactor != nil {
+                    Button("Overwrite original", role: .destructive) {
+                        replace = true
+                        confirmScale = true
+                    }
+                    Button("Create scaled copy") {
+                        replace = false
+                        confirmScale = true
+                    }.buttonStyle(.borderedProminent)
+                } else if viewModel.textureURL == nil {
+                    Button("Select Texture", action: chooseTexture).buttonStyle(.borderedProminent)
+                } else if viewModel.recognizedRegions.isEmpty {
+                    Button("Detect Micro QR Codes") { viewModel.analyzeTexture() }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("Analyze again") { viewModel.analyzeTexture() }
+                    Button("Validate target") {
+                        if let candidate = viewModel.selectedRegion { viewModel.select(region: candidate) }
+                    }.buttonStyle(.borderedProminent)
+                    .disabled(viewModel.selectedRegion == nil)
+                }
+            }.disabled(viewModel.isProcessing).padding(16).background(.bar)
         }
-        .frame(minWidth: 720, minHeight: 600)
         .alert("Apply scale factor?", isPresented: $confirmScale) {
             Button("Cancel", role: .cancel) {}
             Button("Apply", role: replace ? .destructive : nil) { viewModel.scale(overwrite: replace) }
@@ -64,51 +120,11 @@ struct AutoScaleTabView: View {
         }
     }
 
-    private var fileSelectionSection: some View {
-        GroupBox(label: Text(NSLocalizedString("OBJ File", comment: "Section title for selecting OBJ file"))) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(viewModel.objURL?.path ?? NSLocalizedString("No file selected", comment: "Placeholder when no OBJ file is selected"))
-                    .font(.caption)
-                    .foregroundColor(.gray)
-
-                Button(NSLocalizedString("Select OBJ File", comment: "Button to pick an OBJ file")) {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = [UTType(filenameExtension: "obj")!]
-                    panel.allowsMultipleSelection = false
-                    panel.canChooseDirectories = false
-                    if panel.runModal() == .OK, let url = panel.url {
-                        viewModel.setOBJ(url: url)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(viewModel.isProcessing)
-            }
-        }
-    }
-
-    private var textureSelectionSection: some View {
-        GroupBox(label: Text(NSLocalizedString("Texture", comment: "Section title for selecting texture"))) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(viewModel.textureURL?.path ?? NSLocalizedString("No texture selected", comment: "Placeholder when no texture is selected"))
-                    .font(.caption)
-                    .foregroundColor(.gray)
-
-                Button(NSLocalizedString("Select Texture", comment: "Button to pick a texture file")) {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = textureFileTypes
-                    panel.allowsMultipleSelection = false
-                    panel.canChooseDirectories = false
-                    if let objURL = viewModel.objURL {
-                        panel.directoryURL = objURL.deletingLastPathComponent()
-                    }
-                    if panel.runModal() == .OK, let url = panel.url {
-                        viewModel.setTexture(url: url)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(viewModel.isProcessing)
-            }
-        }
+    private func chooseTexture() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = textureFileTypes
+        panel.directoryURL = viewModel.objURL?.deletingLastPathComponent()
+        if panel.runModal() == .OK, let url = panel.url { viewModel.setTexture(url: url) }
     }
 
     private var detectionOptionsSection: some View {
@@ -125,18 +141,9 @@ struct AutoScaleTabView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
 
-                Button {
-                    viewModel.analyzeTexture()
-                } label: {
-                    HStack {
-                        if viewModel.isProcessing {
-                            ProgressView()
-                        }
-                        Text(NSLocalizedString("Detect Micro QR Codes", comment: "Button to launch Micro QR detection"))
-                    }
+                if viewModel.scaleFactor != nil {
+                    Button("Analyze again") { viewModel.analyzeTexture() }
                 }
-                .disabled(viewModel.isProcessing || viewModel.objURL == nil || viewModel.textureURL == nil)
-
                 if !viewModel.detectionSummary.isEmpty {
                     Text(viewModel.detectionSummary)
                         .font(.footnote)
@@ -220,9 +227,12 @@ struct AutoScaleTabView: View {
         if !viewModel.recognizedRegions.isEmpty {
             GroupBox(label: Text(NSLocalizedString("Detected Micro QR Codes", comment: "Section title listing detected codes"))) {
                 VStack(alignment: .leading, spacing: 8) {
+                    if viewModel.selectedRegion == nil {
+                        Text("Select a detected target to start the computation.").foregroundStyle(.secondary)
+                    }
                     ForEach(viewModel.recognizedRegions, id: \.id) { region in
                         Button {
-                            viewModel.select(region: region)
+                            viewModel.previewTarget(region)
                         } label: {
                             HStack {
                                 VStack(alignment: .leading) {
@@ -296,9 +306,6 @@ struct AutoScaleTabView: View {
                     Text(String(format: NSLocalizedString("Computed distance: %.3f units", comment: "Computed distance label"), distance))
                         .font(.title3)
                         .fontWeight(.semibold)
-                } else {
-                    Text(NSLocalizedString("Select a detected target to start the computation.", comment: "Instruction when no target selected"))
-                        .foregroundColor(.secondary)
                 }
 
                 Divider()
@@ -327,21 +334,13 @@ struct AutoScaleTabView: View {
                 if viewModel.scaleFactor != nil {
                     Text("Factor × \(viewModel.factorDescription)").font(.title2.bold()).monospacedDigit()
                 }
+                if let distance = viewModel.uncalibratedDistance {
+                    Text(String(format: NSLocalizedString("Computed distance: %.3f units", comment: ""), distance))
+                }
                 Text(viewModel.selectedMarkerSummary)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
 
-                HStack {
-                    Button(NSLocalizedString("Create new file (_scaled)", comment: "Button to save scaled copy")) {
-                        replace = false; confirmScale = true
-                    }
-                    .disabled(viewModel.scaleFactor == nil || viewModel.isProcessing)
-
-                    Button("Overwrite original", role: .destructive) {
-                        replace = true; confirmScale = true
-                    }
-                    .disabled(viewModel.scaleFactor == nil || viewModel.isProcessing)
-                }
             }
         }
     }
@@ -529,7 +528,7 @@ struct ImageInspectorView: View {
 #if DEBUG
 struct AutoScaleTabView_Previews: PreviewProvider {
     static var previews: some View {
-        AutoScaleTabView()
+        AutoScaleTabView(back: {}, manual: {}, markers: {})
             .environmentObject(AutoScaleViewModel())
             .frame(width: 900, height: 700)
     }

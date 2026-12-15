@@ -2,7 +2,7 @@
 import Foundation
 
 /// Represents a file system item selected for upload.
-struct UploadItem: Identifiable, Hashable {
+struct UploadItem: Identifiable, Hashable, Codable {
     /// Use the normalized path as the stable identifier so duplicates collapse.
     var id: String { path }
     let path: String

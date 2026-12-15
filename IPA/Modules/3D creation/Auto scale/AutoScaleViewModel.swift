@@ -186,6 +186,7 @@ final class AutoScaleViewModel: ObservableObject {
         operation = UUID()
         isProcessing = false
         objURL = url
+        detectionSummary = ""
         textureURL = nil
         textureImage = nil
         recognizedRegions = []
@@ -227,6 +228,7 @@ final class AutoScaleViewModel: ObservableObject {
             }
             operation = UUID()
             isProcessing = false
+            detectionSummary = ""
             textureURL = url
             textureImage = image
             recognizedRegions = []
@@ -248,6 +250,10 @@ final class AutoScaleViewModel: ObservableObject {
 
         isProcessing = true
         detectionSummary = ""
+        recognizedRegions = []
+        selectedRegion = nil
+        selectedRegionPreview = nil
+        uncalibratedDistance = nil
         statusMessage = NSLocalizedString("Analyzing texture...", comment: "Status while analyzing texture")
 
         let mode = detectionMode
@@ -287,6 +293,15 @@ final class AutoScaleViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    func previewTarget(_ region: OCRTextRegion) {
+        guard !isProcessing else { return }
+        selectedRegion = region
+        selectedRegionPreview = makePreview(for: region)
+        uncalibratedDistance = nil
+        manualOverride = ""
+        statusMessage = String(localized: "Check the marker size and validate the target.")
     }
 
     func select(region: OCRTextRegion) {
@@ -416,5 +431,6 @@ final class AutoScaleViewModel: ObservableObject {
             statusMessage = String(format: NSLocalizedString("Texture: %@ – %d Micro QR code(s) detected%@.", comment: "Status after detection"), textureName, outcome.regions.count, modeSuffix)
         }
         isProcessing = false
+        if recognizedRegions.count == 1, let only = recognizedRegions.first { previewTarget(only) }
     }
 }

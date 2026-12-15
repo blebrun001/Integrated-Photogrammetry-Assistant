@@ -10,6 +10,7 @@ struct PhotogrammetryTabView: View {
     @EnvironmentObject var settings: SettingsManager
     
     @ObservedObject var viewModel: PhotogrammetryViewModel
+    let review: () -> Void
     @EnvironmentObject var photos: PhotoSession
     @ObservedObject private var photogrammetry = PhotogrammetryManager.shared
 
@@ -42,13 +43,16 @@ struct PhotogrammetryTabView: View {
         VStack(alignment: .leading, spacing: 0) {
             Form {
                 Section("Model output") {
+                    Text("The reconstructed model is temporary. Export it to keep a permanent copy.")
+                        .foregroundStyle(.secondary)
                     TextField("3D model name", text: $viewModel.fileName)
                         .textFieldStyle(.roundedBorder)
-                    Picker(NSLocalizedString("Export format", comment: "Picker label for export format"), selection: $viewModel.exportFormat) {
+                    Picker("Reconstruction format", selection: $viewModel.exportFormat) {
                         Text(NSLocalizedString("USDZ", comment: "Export format USDZ" )).tag(ExportFormat.usdz)
                         Text(NSLocalizedString("OBJ", comment: "Export format OBJ" )).tag(ExportFormat.obj)
                     }
                     .pickerStyle(.segmented)
+                    Text("QR calibration requires an OBJ with a texture.").foregroundStyle(.secondary)
                     Picker(NSLocalizedString("Detail level", comment: "Picker label for detail level"), selection: $viewModel.detail) {
                         Text(NSLocalizedString("Preview", comment: "Detail level preview" )).tag(PhotogrammetrySession.Request.Detail.preview)
                         Text(NSLocalizedString("Reduced", comment: "Detail level reduced" )).tag(PhotogrammetrySession.Request.Detail.reduced)
@@ -97,31 +101,37 @@ struct PhotogrammetryTabView: View {
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
+                    if !viewModel.isProcessing {
+                        Button("Photos", systemImage: "chevron.left", action: review)
+                        Text("\(photos.selected.count) / \(photos.photos.count) selected")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                        if photos.isAnalyzing || photos.imports > 0 {
+                            Text("Waiting for photo analysis…")
+                        } else if photos.selected.count < 2 {
+                            Text("Select multiple views of the same subject.")
+                        }
+                    }
+                    Spacer()
                     Button("Start", systemImage: "play.fill") {
                         startCapture()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(viewModel.isProcessing || photos.imports > 0 || photos.isAnalyzing || photos.selected.isEmpty)
+                    .disabled(viewModel.isProcessing || photos.imports > 0 || photos.isAnalyzing || photos.selected.count < 2)
                     Button("Stop", systemImage: "stop.fill") {
                         if settings.enableSound { SoundPlayer.playSound(named: "stop_capture") }
                         photogrammetry.stopCapture()
                         viewModel.statusMessage = NSLocalizedString("Process stopped by user.", comment: "Stopped capture")
                     }
                     .disabled(!viewModel.isProcessing)
-                    if photos.isAnalyzing && !viewModel.isProcessing { Text(photos.status).foregroundStyle(.secondary) }
                     if viewModel.isProcessing {
                         ProgressView(value: viewModel.progress).frame(maxWidth: 180)
                         Text(viewModel.progress, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit()
                     }
-                    Spacer()
                     if viewModel.isProcessing {
                         Label(viewModel.inputCount.formatted(), systemImage: "photo.stack")
                             .monospacedDigit()
                         if let start = viewModel.startTime { Text(start, style: .timer).monospacedDigit().fixedSize() }
-                    } else {
-                        Text("\(photos.selected.count) / \(photos.photos.count) selected")
-                            .foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
                 if !viewModel.statusMessage.isEmpty {
@@ -164,17 +174,19 @@ struct PhotogrammetryTabView: View {
     private func startCapture() {
         let input = photos.selected
         let name = viewModel.fileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !input.isEmpty, !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
+        guard input.count >= 2, !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
             viewModel.statusMessage = "Select photos and enter a valid model name."
             return
         }
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.message = String(localized: "Choose where to save the reconstructed model.")
-        panel.directoryURL = viewModel.mainFolder
-        guard panel.runModal() == .OK, let output = panel.url else { return }
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("IPA-Reconstruction-" + UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        } catch {
+            errorMessage = error.localizedDescription
+            showErrorAlert = true
+            return
+        }
         if settings.enableSound { SoundPlayer.playSound(named: "start_capture") }
         viewModel.inputCount = input.count
         viewModel.log = []
@@ -211,6 +223,7 @@ struct PhotogrammetryTabView: View {
                     }
                 },
                 onError: { message in
+                    try? FileManager.default.removeItem(at: output)
                     DispatchQueue.main.async {
                         self.viewModel.isProcessing = false
                         self.errorMessage = message
@@ -237,6 +250,6 @@ struct PhotogrammetryTabView: View {
 struct PhotogrammetryTabView_Previews: PreviewProvider {
     static var previews: some View {
         // Pour le preview, vous pouvez créer une instance test du view model
-        PhotogrammetryTabView(viewModel: PhotogrammetryViewModel())
+        PhotogrammetryTabView(viewModel: PhotogrammetryViewModel(), review: {}).environmentObject(PhotoSession()).environmentObject(SettingsManager.instance)
     }
 }
