@@ -1,12 +1,15 @@
 import * as T from 'three';
 import {eachTriangle} from './formats.js';
 
-const directions = {Front:[0,0,1], Side:[1,0,0], Top:[0,1,0]};
+const directions = {Front:[0,0,1], Right:[1,0,0], Left:[-1,0,0], Back:[0,0,-1], Top:[0,1,0], Bottom:[0,-1,0]};
+// First-angle projection: opposite views are placed across from their viewing side.
+const plate = [['Bottom',1,0], ['Right',0,1], ['Front',1,1], ['Left',2,1], ['Back',3,1], ['Top',1,2]];
 export function illustrate(root, mode, direction, fraction, calibrated, width = 1200) {
-    const views = mode === 'Multiview plate' ? Object.keys(directions) : [direction];
+    const views = mode === 'Multiview plate' ? plate : [[direction,0,0]];
     const height = width, ratio = width/1200;
     const sheet = document.createElement('canvas');
-    sheet.width = width * views.length; sheet.height = height;
+    sheet.width = width * (mode === 'Multiview plate' ? 4 : 1);
+    sheet.height = height * (mode === 'Multiview plate' ? 3 : 1);
     const ctx = sheet.getContext('2d');
     const box = new T.Box3().setFromObject(root,true);
     const center = box.getCenter(new T.Vector3());
@@ -21,13 +24,14 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
     const ink = new T.MeshBasicMaterial({color:0x171717,side:T.DoubleSide});
     if (mode === 'Silhouette' || mode === 'Profile') scene.overrideMaterial = ink;
     try {
-        views.forEach((view,index) => {
+        views.forEach(([view,column,row]) => {
             const axis = new T.Vector3(...directions[view]);
             const camera = new T.OrthographicCamera(-span/2,span/2,span/2,-span/2,span*0.001,span*5);
             camera.position.copy(center).addScaledVector(axis,span*2);
             if (view === 'Top') camera.up.set(0,0,-1);
+            if (view === 'Bottom') camera.up.set(0,0,1);
             camera.lookAt(center); camera.updateMatrixWorld();
-            ctx.save(); ctx.translate(index*width,0);
+            ctx.save(); ctx.translate(column*width,row*height);
             if (mode === 'Cross section') {
                 const plane = axis.dot(box.min)+(axis.dot(box.max)-axis.dot(box.min))*fraction;
                 ctx.strokeStyle = '#151515'; ctx.lineWidth = 1.5*ratio; ctx.beginPath();
@@ -47,7 +51,7 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
                 renderer.render(scene,camera);
                 ctx.drawImage(renderer.domElement,0,0);
                 if (mode === 'Profile') {
-                    const pixels = ctx.getImageData(index*width,0,width,height);
+                    const pixels = ctx.getImageData(column*width,row*height,width,height);
                     const input = new Uint8ClampedArray(pixels.data);
                     for (let y=1;y<height-1;y++) for (let x=1;x<width-1;x++) {
                         const i = 4*(y*width+x);
@@ -55,7 +59,7 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
                         pixels.data[i] = pixels.data[i+1] = pixels.data[i+2] = edge ? 20 : 0;
                         pixels.data[i+3] = edge ? 255 : 0;
                     }
-                    ctx.putImageData(pixels,index*width,0);
+                    ctx.putImageData(pixels,column*width,row*height);
                 }
             }
             ctx.scale(ratio,ratio);

@@ -180,7 +180,8 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         await page.evaluate(()=>document.querySelector('#illustrate').onclick());
         assert.equal(lastSave.ext,'png');
         const png = files.get('/saved.png');
-        assert.equal(png.readUInt32BE(16),mode === 'Multiview plate' ? 3600 : 1200);
+        assert.equal(png.readUInt32BE(16),mode === 'Multiview plate' ? 4800 : 1200);
+        assert.equal(png.readUInt32BE(20),mode === 'Multiview plate' ? 3600 : 1200);
         const cornerAlpha = await page.evaluate(async base64=>{
             const img = new Image(); img.src = 'data:image/png;base64,'+base64; await img.decode();
             const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
@@ -192,13 +193,20 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
             const img = new Image(); img.src = 'data:image/png;base64,'+base64; await img.decode();
             const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
             const ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0);
-            const row = ctx.getImageData(32,1167,300,1).data;
+            const row = ctx.getImageData(32, img.height === 3600 ? 2367 : 1167,300,1).data;
             let width = 0;
             while (width < 300 && row[width*4+3]>0 && row[width*4]<128) width++;
             return width;
         },lastSave.data);
         // A 0.5 cm bar with a square of side 2 cm in a 1.12-diagonal orthographic field.
         assert(Math.abs(barPixels-0.5*1200/(Math.sqrt(8)*1.12))<1,mode+' scale bar');
+    }
+
+    for (const direction of ['Front','Back','Right','Left','Top','Bottom']) {
+        await page.selectOption('#direction',direction);
+        await page.selectOption('#doc','Orthographic view');
+        await page.evaluate(()=>document.querySelector('#illustrate').onclick());
+        assert.equal(lastSave.ext,'png',direction+' illustration');
     }
 
     await page.selectOption('#resolution','2400');

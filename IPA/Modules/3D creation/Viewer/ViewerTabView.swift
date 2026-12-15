@@ -178,7 +178,7 @@ private struct ViewerControls: View {
                             options(["Orthographic view", "Multiview plate", "Cross section", "Silhouette", "Profile"])
                         }.labelsHidden().onChange(of: document) { model.control("doc", value: document) }
                         Picker("View direction", selection: $direction) {
-                            options(["Front", "Side", "Top"])
+                            options(["Front", "Back", "Right", "Left", "Top", "Bottom"])
                         }.onChange(of: direction) { model.control("direction", value: direction) }
                         if document == "Cross section" {
                             Text("Section position")

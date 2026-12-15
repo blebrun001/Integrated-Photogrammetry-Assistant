@@ -23,7 +23,7 @@ The photo selection, open model and calibration status last for the current sess
 
 The offline Viewer imports and exports OBJ, GLB, glTF, PLY, STL, USDZ and 3MF. Choose a destination when saving. Keep OBJ, MTL and texture files together. For unitless OBJ, STL and PLY, IPA exports coordinates in centimetres. GLB, glTF and USDZ exports use metres, and 3MF declares centimetres. Conversion dialogs describe format-specific losses. The exchange workflow targets static triangle meshes.
 
-Export a PNG of an orthographic view, a multiview plate, a silhouette, an outline profile or a section at a chosen position along the viewing axis. Choose 1200 or 2400 pixels per view and use **Preview** to check the exact PNG before saving. Calibrated models can include a centimetre scale bar.
+Export a PNG of an orthographic view, a six-view multiview plate (front, back, left, right, top and bottom), a silhouette, an outline profile or a section at a chosen position along the viewing axis. Choose 1200 or 2400 pixels per view and use **Preview** to check the exact PNG before saving. Calibrated models can include a centimetre scale bar.
 
 **Tools** also includes OBJ Renamer, Folder Structure, Bone Folder with UBERON lookup, README Generator and Dataverse Upload. These tools can be used before importing photos.
 

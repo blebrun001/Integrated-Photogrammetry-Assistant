@@ -1500,6 +1500,38 @@
         }
       }
     },
+    "Back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Arrière" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Posterior" } },
+        "ca" : { "stringUnit" : { "state" : "translated", "value" : "Posterior" } }
+      }
+    },
+    "Right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Droite" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Derecha" } },
+        "ca" : { "stringUnit" : { "state" : "translated", "value" : "Dreta" } }
+      }
+    },
+    "Left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Gauche" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Izquierda" } },
+        "ca" : { "stringUnit" : { "state" : "translated", "value" : "Esquerra" } }
+      }
+    },
+    "Bottom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dessous" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Inferior" } },
+        "ca" : { "stringUnit" : { "state" : "translated", "value" : "Inferior" } }
+      }
+    },
     "Top" : {
       "extractionState" : "manual",
       "localizations" : {
