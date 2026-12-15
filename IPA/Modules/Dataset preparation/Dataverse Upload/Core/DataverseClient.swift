@@ -47,12 +47,12 @@ enum DVError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badStatusCode(let c): return "HTTP \(c)"
-        case .serverError(let s):   return s
-        case .decodingError(let e): return "JSON decoding failed: \(e.localizedDescription)"
-        case .invalidServerURL:     return "Invalid server URL"
-        case .notOKStatus(let s):   return "API status not OK: \(s)"
-        case .initDidNotReturnURL:  return "Direct-upload init did not provide a URL"
-        case .networkError(let c, let s): return "Network error (\(c)): \(s)"
+        case .serverError(let s):   return NSLocalizedString(s, comment: "Dataverse error")
+        case .decodingError(let e): return String(format: NSLocalizedString("JSON decoding failed: %@", comment: "Dataverse error"), e.localizedDescription)
+        case .invalidServerURL:     return NSLocalizedString("Invalid server URL", comment: "Dataverse error")
+        case .notOKStatus(let s):   return String(format: NSLocalizedString("API status not OK: %@", comment: "Dataverse error"), s)
+        case .initDidNotReturnURL:  return NSLocalizedString("Direct-upload init did not provide a URL", comment: "Dataverse error")
+        case .networkError(let c, let s): return String(format: NSLocalizedString("Network error (%lld): %@", comment: "Dataverse error"), Int64(c), s)
         }
     }
 }
@@ -168,7 +168,7 @@ struct DataverseClient: DVClient {
                       url.host != nil, url.scheme == "https" || url.scheme == "http" else {
                     throw DVError.initDidNotReturnURL
                 }
-                progress("Part \(number) / \(urls.count)")
+                progress(String(format: NSLocalizedString("Part %lld / %lld", comment: "Transfer progress"), Int64(number), Int64(urls.count)))
                 let count = min(Int64(length), remaining)
                 let part = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                 defer { try? FileManager.default.removeItem(at: part) }
@@ -180,7 +180,7 @@ struct DataverseClient: DVClient {
                 request.setValue(String(count), forHTTPHeaderField: "Content-Length")
                 let (_, response) = try await session.upload(for: request, fromFile: part)
                 guard let tag = try checked(response).value(forHTTPHeaderField: "ETag"), !tag.isEmpty else {
-                    throw DVError.serverError("Missing ETag for part \(number)")
+                    throw DVError.serverError(String(format: NSLocalizedString("Missing ETag for part %lld", comment: "Dataverse error"), Int64(number)))
                 }
                 tags[key] = tag
                 remaining -= count

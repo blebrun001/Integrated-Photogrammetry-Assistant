@@ -44,7 +44,9 @@ struct UploadCoordinator {
             guard let size = attributes.fileSize, let modified = attributes.contentModificationDate else {
                 throw CocoaError(.fileReadUnknown)
             }
-            let relative = FileSystem.relativePath(baseCandidates: roots, file: url).fullPath
+            let modelRoot = zip(roots, items).first { $0.0.standardizedFileURL == url.standardizedFileURL }?.1.modelRoot
+            let bases = modelRoot.map { [URL(fileURLWithPath: $0, isDirectory: true)] } ?? roots
+            let relative = FileSystem.relativePath(baseCandidates: bases, file: url).fullPath
             rows.append(DVRow(path: url.path, relative: relative, size: Int64(size), modified: modified,
                               decision: filter.accepts(url) ? .ready : .excluded))
         }
@@ -56,11 +58,11 @@ struct UploadCoordinator {
                 try Task.checkCancellation()
                 if group.count > 1 {
                     rows[i].decision = .conflict
-                    rows[i].detail = "Multiple local sources target this path"
+                    rows[i].detail = NSLocalizedString("Multiple local sources target this path", comment: "Dataverse conflict")
                 } else {
                     rows[i].decision = try index.classify(rows[i], verify: verify)
                     if rows[i].decision == .conflict {
-                        rows[i].detail = "Remote path already used with different or ambiguous metadata"
+                        rows[i].detail = NSLocalizedString("Remote path already used with different or ambiguous metadata", comment: "Dataverse conflict")
                     }
                 }
             }
@@ -112,13 +114,13 @@ struct UploadCoordinator {
                     } catch {
                         try Task.checkCancellation()
                         if retry.shouldRetry(error, attempt: attempt) {
-                            await log("Retry \(attempt + 1) · \(row.relative)")
+                            await log(String(format: NSLocalizedString("Retry %lld · %@", comment: "Transfer retry"), Int64(attempt + 1), row.relative))
                             await retry.sleep(attempt: attempt + 1)
                             continue
                         }
                         session.rows[i].decision = .failed
                         if let urlError = error as? URLError {
-                            session.rows[i].detail = "Network error (\(urlError.errorCode))"
+                            session.rows[i].detail = String(format: NSLocalizedString("Network error (%lld)", comment: "Dataverse error"), Int64(urlError.errorCode))
                         } else {
                             session.rows[i].detail = error.localizedDescription
                         }
@@ -126,7 +128,7 @@ struct UploadCoordinator {
                     }
                 }
                 let result = session.rows[i]
-                await log("\(result.decision.rawValue) · \(result.relative) \(result.detail)")
+                await log("\(result.decision.localized) · \(result.relative) \(result.detail)")
                 await progress(position + 1, pending.count, row.relative)
                 refresh.recordProcessedFile()
                 // Limit full-manifest rewrites. The fresh draft reconciles any missing checkpoint.

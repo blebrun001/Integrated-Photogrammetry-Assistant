@@ -5,11 +5,12 @@ const directions = {Front:[0,0,1], Right:[1,0,0], Left:[-1,0,0], Back:[0,0,-1], 
 // First-angle projection: opposite views are placed across from their viewing side.
 const plate = [['Bottom',1,0], ['Right',0,1], ['Front',1,1], ['Left',2,1], ['Back',3,1], ['Top',1,2]];
 export function illustrate(root, mode, direction, fraction, calibrated, width = 1200) {
-    const views = mode === 'Multiview plate' ? plate : [[direction,0,0]];
+    const multi = mode === 'Multiview plate';
+    const views = multi ? plate : [[direction,0,0]];
     const height = width, ratio = width/1200;
     const sheet = document.createElement('canvas');
-    sheet.width = width * (mode === 'Multiview plate' ? 4 : 1);
-    sheet.height = height * (mode === 'Multiview plate' ? 3 : 1);
+    sheet.width = width * (multi ? 4 : 1);
+    sheet.height = height * (multi ? 3 : 1);
     const ctx = sheet.getContext('2d');
     const box = new T.Box3().setFromObject(root,true);
     const center = box.getCenter(new T.Vector3());
@@ -62,17 +63,25 @@ export function illustrate(root, mode, direction, fraction, calibrated, width = 
                     ctx.putImageData(pixels,column*width,row*height);
                 }
             }
-            ctx.scale(ratio,ratio);
+            const labelScale = ratio * (multi ? 2 : 1);
+            ctx.scale(labelScale,labelScale);
             ctx.fillStyle = '#161616'; ctx.font = '24px sans-serif';
             ctx.fillText(window.ipaStrings?.[view] ?? view,24,36);
-            if (calibrated) {
-                const base = 10**Math.floor(Math.log10(span/5));
-                const cm = [5,2,1].map(n=>n*base).find(n=>n<=span/5);
-                ctx.fillRect(32,1165,cm*1200/span,5);
-                ctx.fillText(cm.toPrecision(2)+' cm',32,1154);
-            }
             ctx.restore();
         });
+        if (calibrated) {
+            const base = 10**Math.floor(Math.log10(span/5));
+            // All cameras share the same span. A twice-longer bar represents twice the distance.
+            const cm = [5,2,1].map(n=>n*base).find(n=>n<=span/5) * (multi ? 2 : 1);
+            const length = cm*width/span;
+            const size = ratio * (multi ? 2 : 1);
+            ctx.fillStyle = '#161616';
+            ctx.font = (24*size)+'px sans-serif';
+            ctx.textAlign = multi ? 'right' : 'left';
+            const x = multi ? sheet.width-32*size : 32*size, y = sheet.height-35*size;
+            ctx.fillRect(multi ? x-length : x,y,length,5*size);
+            ctx.fillText(Number(cm.toPrecision(3))+' cm',x,y-11*size);
+        }
         return sheet.toDataURL('image/png').split(',')[1];
     } finally { renderer.dispose(); renderer.forceContextLoss(); ink.dispose(); }
 }

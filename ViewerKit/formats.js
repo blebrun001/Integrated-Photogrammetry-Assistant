@@ -85,7 +85,10 @@ function texturePNG(texture) {
     const ctx = canvas.getContext('2d');
     if (!texture.flipY) { ctx.translate(0,canvas.height); ctx.scale(1,-1); }
     ctx.drawImage(image,0,0);
-    return canvas.toDataURL('image/png').split(',')[1];
+    const result = canvas.toDataURL('image/png').split(',')[1];
+    canvas.width = canvas.height = 0;
+    if (!result) throw Error('Could not encode texture');
+    return result;
 }
 
 function threeMF(root) {
@@ -138,7 +141,7 @@ function threeMF(root) {
 }
 
 function exportOBJ(root) {
-    const prefix = 'ipa-'+T.MathUtils.generateUUID(), mtlName = prefix+'.mtl';
+    const mtlName = 'materials.mtl';
     const lines = ['mtllib '+mtlName], mtl = [], assets = {}, ids = new Map();
     let v = 1, vt = 1, vn = 1;
     root.updateMatrixWorld(true);
@@ -159,7 +162,7 @@ function exportOBJ(root) {
                 for (const [slot,key] of [['map','map_Kd'],['normalMap','norm'],['alphaMap','map_d']]) {
                     const tex = mat[slot], img = tex?.image;
                     if (!img?.width) continue;
-                    const filename = prefix+'-'+id+'-'+slot+'.png';
+                    const filename = 'Textures/'+id+'-'+slot+'.png';
                     assets[filename] = texturePNG(tex);
                     mtl.push(key+' '+filename);
                 }

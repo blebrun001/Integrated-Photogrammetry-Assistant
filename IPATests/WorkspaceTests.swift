@@ -7,6 +7,51 @@ import WebKit
 @testable import IPA
 
 final class WorkspaceTests: XCTestCase {
+    func testRenamerPreservesGeometryAndBacksUpOriginal() throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let folder = parent.appendingPathComponent("sample")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let original = "mtllib 12.mtl\nv 12.5 0 0\nf 1 2 12\nusemtl 12\n# 12\n"
+        try original.write(to: folder.appendingPathComponent("12.obj"), atomically: true, encoding: .utf8)
+        try "newmtl 12\nmap_Kd 12.png\n".write(to: folder.appendingPathComponent("12.mtl"), atomically: true, encoding: .utf8)
+        let renamer = OBJRenamer()
+        XCTAssertFalse(try renamer.preview(in: folder, oldName: "12", newName: "bone").isEmpty)
+        let result = renamer.renameModels(in: folder, oldName: "12", newName: "bone")
+        XCTAssertFalse(result.first?.contains("failed") ?? true, result.joined(separator: "\n"))
+        XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("bone.obj"), encoding: .utf8), "mtllib bone.mtl\nv 12.5 0 0\nf 1 2 12\nusemtl bone\n# 12\n")
+        let backup = try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil).first { $0.lastPathComponent.hasPrefix("sample-backup-") })
+        XCTAssertEqual(try String(contentsOf: backup.appendingPathComponent("12.obj"), encoding: .utf8), original)
+    }
+
+    func testRenamerRejectsCollisionWithoutChangingFiles() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: folder.appendingPathComponent("12.obj"))
+        try Data().write(to: folder.appendingPathComponent("bone.obj"))
+        let renamer = OBJRenamer()
+        XCTAssertThrowsError(try renamer.preview(in: folder, oldName: "12", newName: "bone"))
+        XCTAssertTrue(renamer.renameModels(in: folder, oldName: "12", newName: "bone").first?.contains("collision") ?? false)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("12.obj").path))
+    }
+
+    @MainActor
+    func testGLTFCollectsExternalBufferWithRelativePath() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("data"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("mesh.gltf")
+        let json = #"{"asset":{"version":"2.0"},"buffers":[{"uri":"data/mesh.data","byteLength":36}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"#
+        try json.write(to: file, atomically: true, encoding: .utf8)
+        let values: [Float] = [0,0,0, 1,0,0, 0,1,0]
+        try values.withUnsafeBufferPointer { try Data(buffer: $0).write(to: folder.appendingPathComponent("data/mesh.data")) }
+        let viewer = ViewerViewModel()
+        viewer.open(file)
+        for _ in 0..<100 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(Set(viewer.sourceFiles.map { $0.path }), Set([file.path, folder.appendingPathComponent("data/mesh.data").path]))
+    }
+
     @MainActor
     func testViewerLoadsLocalOBJAndCalibrationStatus() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".obj")
@@ -164,6 +209,25 @@ final class WorkspaceTests: XCTestCase {
         })()
         """) as? Bool
         XCTAssertEqual(result, true)
+        if let output = ProcessInfo.processInfo.environment["IPA_EXPORT_FIXTURE"] {
+            let folder = URL(fileURLWithPath: output, isDirectory: true)
+            viewer.chooseExport = { _, ext, _, _ in
+                folder.appendingPathComponent(ext == "obj" ? "Specimen" : "Multiview.png")
+            }
+            viewer.export(format: "obj")
+            for _ in 0..<1200 where viewer.exporting { try await Task.sleep(for: .milliseconds(50)) }
+            let exported = try XCTUnwrap(viewer.lastExport, viewer.exportStatus)
+            XCTAssertNotNil(AutoScaleViewModel.diffuseTexture(for: exported.file))
+            _ = try await viewer.web.callAsyncJavaScript("""
+                document.getElementById('doc').value = 'Multiview plate';
+                document.getElementById('bar').checked = true;
+                await document.getElementById('illustrate').onclick();
+                """, arguments: [:], in: nil, contentWorld: .page)
+            XCTAssertNotNil(NSImage(contentsOf: folder.appendingPathComponent("Multiview.png")), viewer.status)
+            viewer.open(exported.file)
+            for _ in 0..<300 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertEqual(viewer.source?.path, exported.file.path, viewer.status)
+        }
     }
 
     @MainActor
@@ -178,7 +242,7 @@ final class WorkspaceTests: XCTestCase {
         await session.add([folder])
         while session.isAnalyzing { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertEqual(session.photos.count, 8)
-        let review = NSHostingView(rootView: PhotoReview(session: session, chooseModel: {}, configure: {}, markers: {}))
+        let review = NSHostingView(rootView: PhotoReview(session: session, chooseModel: {}, markers: {}))
         review.frame = NSRect(x: 0, y: 0, width: 920, height: 650)
         review.layoutSubtreeIfNeeded()
         XCTAssertLessThanOrEqual(review.fittingSize.width, 920)
@@ -368,5 +432,48 @@ final class WorkspaceTests: XCTestCase {
         }
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertNil(released)
+    }
+}
+
+extension WorkspaceTests {
+    @MainActor
+    func testNativeExportRoundTrips() async throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("source.obj")
+        try "mtllib clay.mtl\nv 0 0 0\nv 2 0 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl clay\nf 1/1 2/2 3/3\n".write(to: source, atomically: true, encoding: .utf8)
+        try "newmtl clay\nmap_Kd clay.png\n".write(to: dir.appendingPathComponent("clay.mtl"), atomically: true, encoding: .utf8)
+        try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jLn0AAAAASUVORK5CYII=")).write(to: dir.appendingPathComponent("clay.png"))
+        let viewer = ViewerViewModel()
+        viewer.chooseExport = { _, ext, _, _ in dir.appendingPathComponent(ext == "obj" ? "Spécimen 1" : "test." + ext) }
+        func load(_ file: URL) async throws {
+            viewer.open(file, automatic: true)
+            for _ in 0..<200 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(viewer.source?.path, file.path, viewer.status)
+        }
+        try await load(source)
+        for ext in ViewerViewModel.formats {
+            viewer.export(format: ext)
+            for _ in 0..<400 where viewer.exporting { try await Task.sleep(for: .milliseconds(50)) }
+            let result = try XCTUnwrap(viewer.lastExport, ext + " " + viewer.exportStatus + viewer.status)
+            XCTAssertEqual(result.file.pathExtension, ext, viewer.exportStatus)
+            if ext == "obj" {
+                XCTAssertEqual(result.files.count, 3)
+                let texture = try XCTUnwrap(AutoScaleViewModel.diffuseTexture(for: result.file))
+                XCTAssertNotNil(NSImage(contentsOf: texture))
+                viewer.export(format: ext)
+                for _ in 0..<200 where viewer.exporting { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertFalse(viewer.exportStatus.isEmpty)
+                XCTAssertEqual(viewer.lastExport, result)
+            }
+            try await load(result.file)
+            try await load(source)
+        }
+        viewer.chooseExport = { _,_,_,_ in nil }
+        viewer.export(format: "obj")
+        for _ in 0..<100 where viewer.exporting { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(viewer.lastExport)
     }
 }

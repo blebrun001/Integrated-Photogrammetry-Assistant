@@ -147,7 +147,7 @@ struct MainView: View {
                 PhotoReview(session: photos, chooseModel: chooseModel,
                             markers: { navigation.openTool(.markers) })
             case .capture:
-                PhotogrammetryTabView(viewModel: capture, review: { step = .photos }).environmentObject(photos)
+                PhotogrammetryTabView(viewModel: capture, protectedModels: [viewer.source, viewer.pending].compactMap { $0 }, review: { step = .photos }).environmentObject(photos)
             case .viewer:
                 if navigation.showingQR && scale.objURL != nil {
                     AutoScaleTabView(back: { navigation.showingQR = false }, manual: {
@@ -282,8 +282,10 @@ private struct ExportWorkspace: View {
                     Button("Open model…", systemImage: "folder", action: chooseModel)
                         .accessibilityIdentifier("export.open")
                 }
-                if viewer.needsSaving {
+                if viewer.temporary && viewer.needsSaving {
                     Label("Temporary · Export to keep", systemImage: "clock").foregroundStyle(.orange)
+                    } else if viewer.needsSaving || viewer.hasReferences {
+                        Label("Unsaved changes", systemImage: "pencil").foregroundStyle(.orange)
                 }
                 if viewer.source != nil && !viewer.calibrated {
                     Label("Scale unverified. Check the units before using this file for measurements.",

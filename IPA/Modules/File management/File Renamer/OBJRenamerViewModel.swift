@@ -20,6 +20,14 @@ class OBJRenamerViewModel: ObservableObject {
     @Published var newName: String = ""
     @Published var resultText: String = ""
 
+    func preview() {
+        guard let folder else { resultText = "No folder selected."; return }
+        do {
+            let changes = try OBJRenamer().preview(in: folder, oldName: oldName, newName: newName)
+            resultText = changes.isEmpty ? "No changes." : changes.joined(separator: "\n")
+        } catch { resultText = "Preview failed: \(error.localizedDescription)" }
+    }
+
     // Launches the renaming process and updates the result text.
     func rename() {
         guard let folder = folder else {

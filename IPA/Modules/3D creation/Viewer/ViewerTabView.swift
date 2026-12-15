@@ -21,8 +21,10 @@ struct ViewerTabView: View {
                 HStack(spacing: 12) {
                     Label(source.lastPathComponent, systemImage: "cube")
                         .font(.headline).lineLimit(1).truncationMode(.middle).help(source.path)
-                    if model.needsSaving {
+                    if model.temporary && model.needsSaving {
                         Label("Temporary · Export to keep", systemImage: "clock").foregroundStyle(.orange)
+                    } else if model.needsSaving || model.hasReferences {
+                        Label("Unsaved changes", systemImage: "pencil").foregroundStyle(.orange)
                     }
                     Spacer()
                     if !model.status.isEmpty {

@@ -8,6 +8,7 @@ enum DVDecision: String, Codable, CaseIterable {
     case excluded = "Excluded"
     case uploaded = "Uploaded"
     case failed = "Failed"
+    var localized: String { NSLocalizedString(rawValue, comment: "Dataverse decision") }
 }
 
 struct DVRow: Identifiable, Codable {
@@ -50,13 +51,14 @@ struct DVSession: Codable, Identifiable {
         case cancelled = "Cancelled"
         case finished = "Finished"
         case errors = "Finished with errors"
+        var localized: String { NSLocalizedString(rawValue, comment: "Dataverse transfer status") }
     }
 
     var remaining: Int { rows.lazy.filter(\.pending).count }
     var summary: String {
         DVDecision.allCases.compactMap { kind in
             let count = rows.lazy.filter { $0.decision == kind }.count
-            return count == 0 ? nil : "\(kind.rawValue) \(count)"
+            return count == 0 ? nil : "\(kind.localized) \(count)"
         }.joined(separator: "  ·  ")
     }
 }

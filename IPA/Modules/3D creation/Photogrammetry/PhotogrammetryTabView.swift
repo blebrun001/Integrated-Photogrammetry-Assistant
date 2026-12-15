@@ -10,6 +10,7 @@ struct PhotogrammetryTabView: View {
     @EnvironmentObject var settings: SettingsManager
     
     @ObservedObject var viewModel: PhotogrammetryViewModel
+    var protectedModels: [URL] = []
     let review: () -> Void
     @EnvironmentObject var photos: PhotoSession
     @ObservedObject private var photogrammetry = PhotogrammetryManager.shared
@@ -38,6 +39,7 @@ struct PhotogrammetryTabView: View {
     // Error alert state
     @State private var showErrorAlert = false
     @State private var errorMessage: String = ""
+    @State private var confirmCleanup = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,6 +47,8 @@ struct PhotogrammetryTabView: View {
                 Section("Model output") {
                     Text("The reconstructed model is temporary. Export it to keep a permanent copy.")
                         .foregroundStyle(.secondary)
+                    Button("Clean up temporary reconstructions…") { confirmCleanup = true }
+                        .disabled(viewModel.isProcessing)
                     TextField("3D model name", text: $viewModel.fileName)
                         .textFieldStyle(.roundedBorder)
                     Picker("Reconstruction format", selection: $viewModel.exportFormat) {
@@ -164,6 +168,11 @@ struct PhotogrammetryTabView: View {
             }
             .padding(16)
         }
+        .confirmationDialog("Move temporary reconstructions to the Trash?", isPresented: $confirmCleanup) {
+            Button("Move to Trash", role: .destructive) { cleanTemporaryReconstructions() }
+        } message: {
+            Text("The model currently open in the viewer is kept. Other temporary reconstructions, including unexported results, will be moved to the Trash.")
+        }
         .alert(NSLocalizedString("Error", comment: "Generic error title"), isPresented: $showErrorAlert) {
             Button(NSLocalizedString("OK", comment: "Dismiss error alert"), role: .cancel) { }
         } message: {
@@ -171,6 +180,28 @@ struct PhotogrammetryTabView: View {
         }
     }
     
+    private func cleanTemporaryReconstructions() {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.standardizedFileURL.resolvingSymlinksInPath()
+        let protected = protectedModels.map { $0.standardizedFileURL.resolvingSymlinksInPath().path }
+        do {
+            let entries = try fm.contentsOfDirectory(at: base, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            for entry in entries {
+                let name = entry.lastPathComponent
+                guard name.hasPrefix("IPA-Reconstruction-"),
+                      UUID(uuidString: String(name.dropFirst("IPA-Reconstruction-".count))) != nil else { continue }
+                let values = try entry.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                guard values.isDirectory == true, values.isSymbolicLink != true,
+                      !protected.contains(where: { $0 == entry.path || $0.hasPrefix(entry.path + "/") }) else { continue }
+                try fm.trashItem(at: entry, resultingItemURL: nil)
+            }
+            viewModel.statusMessage = String(localized: "Temporary reconstructions moved to the Trash.")
+        } catch {
+            errorMessage = error.localizedDescription
+            showErrorAlert = true
+        }
+    }
+
     private func startCapture() {
         let input = photos.selected
         let name = viewModel.fileName.trimmingCharacters(in: .whitespacesAndNewlines)

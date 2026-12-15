@@ -30,8 +30,8 @@ final class ViewerResources: NSObject, WKURLSchemeHandler {
                 guard let folder = source?.deletingLastPathComponent(), Self.grantFolder(folder) else { throw error }
                 data = try Data(contentsOf: file, options: .mappedIfSafe)
             }
-            if parts.first == key, source?.pathExtension.lowercased() == "obj",
-               ["mtl", "png", "jpg", "jpeg", "tif", "tiff", "bmp", "webp", "exr"].contains(file.pathExtension.lowercased()) {
+            if parts.first == key, ["obj","gltf","glb"].contains(source?.pathExtension.lowercased() ?? ""),
+               file.standardizedFileURL != source?.standardizedFileURL.resolvingSymlinksInPath() {
                 companions.insert(file)
             }
             let mime = file.pathExtension == "js" ? "text/javascript" : UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
@@ -84,7 +84,10 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published private(set) var temporary = false
     private var revision: Int { viewerState["revision"] as? Int ?? 0 }
     var exportOutdated: Bool { lastExport.map { $0.revision != revision } ?? false }
-    var needsSaving: Bool { temporary && (lastExport == nil || exportOutdated) }
+    var needsSaving: Bool { lastExport == nil ? temporary || revision != 0 : exportOutdated }
+    var hasReferences: Bool { !(viewerState["references"] as? [String] ?? []).isEmpty }
+    private var destination: URL?
+    var chooseExport: (URL, String, Bool, String) -> URL? = ViewerViewModel.chooseDestination
     var calibrated: Bool { viewerState["calibrated"] as? Bool == true }
 
     func chooseModel() {
@@ -149,6 +152,14 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
 
     func open(_ url: URL, automatic: Bool = false) {
         guard !exporting else { return }
+        if source != nil && needsSaving {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Unsaved changes")
+            alert.informativeText = String(localized: "Opening another model will discard changes that have not been exported.")
+            alert.addButton(withTitle: String(localized: "Keep current model"))
+            alert.addButton(withTitle: String(localized: "Discard changes"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
         status = ""
         pending = url
         self.automatic = automatic
@@ -172,7 +183,7 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
         exporting = true
         exportStatus = ""
         Task {
-            defer { exporting = false }
+            defer { exporting = false; destination = nil }
             do {
                 _ = try await web.callAsyncJavaScript(
                     "await window.ipaExport(format);",
@@ -229,65 +240,108 @@ final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
             return
         }
         if action == "ready" { ready = true; replyHandler(true, nil); load(); return }
+        if action == "confirm", let ext = info["ext"] as? String, Self.formats.contains(ext), let source {
+            destination = chooseExport(source, ext, temporary, info["text"] as? String ?? "")
+            replyHandler(destination != nil, nil)
+            return
+        }
         if action == "confirm" {
             let alert = NSAlert()
             alert.messageText = info["text"] as? String ?? ""
-            if let ext = info["ext"] as? String, let source, !isTemporary(source), ext == source.pathExtension.lowercased() {
-                alert.informativeText = source.lastPathComponent
-                alert.addButton(withTitle: String(localized: "New version…"))
-                alert.addButton(withTitle: String(localized: "Replace original…"))
-                alert.addButton(withTitle: String(localized: "Cancel"))
-                switch alert.runModal() {
-                case .alertFirstButtonReturn: replyHandler("copy", nil)
-                case .alertSecondButtonReturn: replyHandler("replace", nil)
-                default: replyHandler(false, nil)
-                }
-            } else {
-                alert.addButton(withTitle: String(localized: "Continue"))
-                alert.addButton(withTitle: String(localized: "Cancel"))
-                replyHandler(alert.runModal() == .alertFirstButtonReturn, nil)
-            }
+            alert.addButton(withTitle: String(localized: "Continue"))
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            replyHandler(alert.runModal() == .alertFirstButtonReturn, nil)
             return
         }
         guard action == "save", canExport, let source, let ext = info["ext"] as? String,
               (Self.formats + ["png"]).contains(ext), let payload = info["data"] as? String, let data = Data(base64Encoded: payload), !data.isEmpty else { replyHandler(nil, "Invalid export"); return }
-        let panel = NSSavePanel()
-        panel.directoryURL = isTemporary(source)
-            ? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-            : source.deletingLastPathComponent()
-        // The system save panel confirms overwrites and grants sandbox access.
-        if info["replace"] as? Bool == true, ext == source.pathExtension.lowercased() {
-            panel.directoryURL = source.deletingLastPathComponent()
-            panel.nameFieldStringValue = source.lastPathComponent
-        } else {
-            panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + (isTemporary(source) ? "." : "-edited.") + ext
-        }
-        panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
-        guard panel.runModal() == .OK, let destination = panel.url else { replyHandler(false, nil); return }
-        var created: [URL] = []
+        let target = ext == "png" ? chooseExport(source, ext, temporary, "") : destination
+        guard let target else { replyHandler(false, nil); return }
         do {
-            for (name, encoded) in info["assets"] as? [String: String] ?? [:] {
-                guard name == URL(fileURLWithPath: name).lastPathComponent, name.hasPrefix("ipa-"), let bytes = Data(base64Encoded: encoded) else { throw CocoaError(.fileWriteInvalidFileName) }
-                let url = destination.deletingLastPathComponent().appendingPathComponent(name)
-                do { try bytes.write(to: url, options: .withoutOverwriting) }
-                catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileWriteNoPermissionError {
-                    guard ViewerResources.grantFolder(destination.deletingLastPathComponent()) else { throw error }
-                    try bytes.write(to: url, options: .withoutOverwriting)
+            if ext == "obj" {
+                lastExport = try Self.writeOBJ(data, assets: info["assets"] as? [String: String] ?? [:],
+                                              folder: target, revision: revision)
+            } else {
+                try data.write(to: target, options: .atomic)
+                if ext != "png" {
+                    let result = ModelExport(file: target, assets: [], revision: revision)
+                    lastExport = result
+                    if target.standardizedFileURL == source.standardizedFileURL {
+                        sourceFiles = result.files
+                        sourceRevision += 1
+                    }
                 }
-                created.append(url)
-            }
-            try data.write(to: destination, options: .atomic)
-            if destination.standardizedFileURL == source.standardizedFileURL, let lastExport {
-                sourceFiles = lastExport.files
-                sourceRevision += 1
-            }
-            if ext != "png" {
-                lastExport = ModelExport(file: destination, assets: created.sorted { $0.path < $1.path }, revision: revision)
             }
             replyHandler(true, nil)
-        } catch {
-            for url in created { try? FileManager.default.removeItem(at: url) }
-            replyHandler(nil, error.localizedDescription)
+        } catch { replyHandler(nil, error.localizedDescription) }
+    }
+
+    private static func chooseDestination(_ source: URL, ext: String, temporary: Bool, warning: String) -> URL? {
+        let parent = temporary ? URL.documentsDirectory : source.deletingLastPathComponent()
+        let stem = source.deletingPathExtension().lastPathComponent
+        if ext == "obj" {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.canCreateDirectories = true
+            panel.directoryURL = parent
+            panel.prompt = String(localized: "Export")
+            panel.message = String(localized: "Choose a destination for a new OBJ folder.") + "\n" + warning
+            let field = NSTextField(string: stem)
+            field.frame.size = NSSize(width: 320, height: 24)
+            field.placeholderString = String(localized: "Folder name")
+            panel.accessoryView = field
+            panel.isAccessoryViewDisclosed = true
+            while panel.runModal() == .OK, let directory = panel.url {
+                let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                let folder = directory.appendingPathComponent(name, isDirectory: true)
+                if !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
+                   !FileManager.default.fileExists(atPath: folder.path) { return folder }
+                let alert = NSAlert()
+                alert.messageText = String(localized: "Choose a valid, unused folder name.")
+                alert.runModal()
+            }
+            return nil
         }
+        var replace = false
+        if ext != "png" {
+            let alert = NSAlert()
+            alert.messageText = warning
+            let same = !temporary && ext == source.pathExtension.lowercased()
+            alert.addButton(withTitle: same ? String(localized: "New version…") : String(localized: "Continue"))
+            if same { alert.addButton(withTitle: String(localized: "Replace original…")) }
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: break
+            case .alertSecondButtonReturn where same: replace = true
+            default: return nil
+            }
+        }
+        let panel = NSSavePanel()
+        panel.directoryURL = parent
+        panel.nameFieldStringValue = replace ? source.lastPathComponent : stem + (temporary ? "." : "-edited.") + ext
+        panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    static func writeOBJ(_ data: Data, assets: [String: String], folder: URL, revision: Int) throws -> ModelExport {
+        let fm = FileManager.default
+        let staging = folder.deletingLastPathComponent().appendingPathComponent(".ipa-" + UUID().uuidString)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: staging) }
+        guard assets["materials.mtl"] != nil else { throw CocoaError(.fileReadCorruptFile) }
+        let filename = folder.lastPathComponent + ".obj"
+        try data.write(to: staging.appendingPathComponent(filename), options: .withoutOverwriting)
+        if assets.count > 1 {
+            try fm.createDirectory(at: staging.appendingPathComponent("Textures"), withIntermediateDirectories: false)
+        }
+        for (name, encoded) in assets {
+            guard name == "materials.mtl" || name.range(of: #"^Textures/material[0-9]+-(map|normalMap|alphaMap)\.png$"#, options: .regularExpression) != nil,
+                  let bytes = Data(base64Encoded: encoded), !bytes.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            try bytes.write(to: staging.appendingPathComponent(name), options: .withoutOverwriting)
+        }
+        try fm.moveItem(at: staging, to: folder)
+        return ModelExport(file: folder.appendingPathComponent(filename),
+                           assets: assets.keys.sorted().map { folder.appendingPathComponent($0) }, revision: revision)
     }
 }

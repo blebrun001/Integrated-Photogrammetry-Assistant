@@ -106,6 +106,13 @@ final class DataverseWorkflowTests: XCTestCase {
         try await coordinator.transfer(plan, pause: { false }, log: { _ in }, progress: { _, _, _ in })
     }
 
+    func testModelKeepsRelativeTexturePaths() async throws {
+        var items = try [source("mesh.obj"), source("Textures/clay.png"), source("materials.mtl")]
+        for i in items.indices { items[i].modelRoot = root.path }
+        let plan = try await coordinator.analyze(items)
+        XCTAssertEqual(Set(plan.rows.map(\.relative)), ["mesh.obj", "Textures/clay.png", "materials.mtl"])
+    }
+
     func testPreflightAndCollisions() async throws {
         DraftTransport.files = #"[{"label":"x","directoryLabel":"a","dataFile":{"filesize":5,"checksum":{"@type":"MD5","@value":"5d41402abc4b2a76b9719d911017c592"}}},{"dataFile":{"filename":"y","filesize":5,"checksum":{"type":"SHA-256","value":"wrong"}}},{"dataFile":{"filename":"z","filesize":6}}]"#
         for name in ["a/x", "y", "z", "ignore.bak", "new"] { _ = try source(name) }

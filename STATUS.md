@@ -1,3 +1,13 @@
+# Suivi de l’audit de release · 15 décembre 2026
+
+Une archive candidate non signée et non notariée a été construite dans `build/2.2.0-audit-fixed/`. Son empreinte SHA-256 et son contenu ZIP ont été vérifiés ; le Viewer intégré correspond aux sources courantes. L’ancienne archive dans `build/2.2.0/` ne contient pas les dernières modifications.
+
+Le renommage OBJ vérifie les collisions et conserve une sauvegarde à côté du dossier. Les lignes de géométrie restent intactes et les références de textures ambiguës sont refusées. Le Viewer demande confirmation avant de remplacer un modèle modifié. Les dépendances glTF chargées et les chemins relatifs des fichiers suggérés pour Dataverse sont conservés. Une commande déplace les reconstructions temporaires à la corbeille sans toucher au modèle ouvert. Les principaux états et messages de Dataverse sont traduits en français, espagnol et catalan.
+
+La compilation Release inclut arm64 et x86_64. Les 41 tests Swift, le Viewer dans Chrome et les simulations Dataverse ont réussi. La reconstruction OBJ à partir des 166 photos du jeu bone2_TEST et l’ouverture du modèle réel ont également réussi (317 secondes pour la reconstruction). L’exécution XCUITest a échoué avant l’initialisation du lanceur. La validation d’un envoi vers un serveur Dataverse réel a été mise de côté à la demande de l’utilisateur. La signature Developer ID et la notarisation ne sont pas configurées. Le dépôt possède des modifications locales et reste en avance d’un commit sur `origin/main` ; aucune publication ni synchronisation n’a été effectuée.
+
+---
+
 # IPA 2.2.0 · recette locale du 14 décembre 2026
 
 Application universelle installée dans `~/Applications/IPA 2.2.0/`. La version 2.1 reste disponible. L’archive, l’empreinte SHA‑256, les quatre planches A4 et la capture française du Viewer se trouvent dans `build/2.2.0/`. Le ZIP contient l’application seule.

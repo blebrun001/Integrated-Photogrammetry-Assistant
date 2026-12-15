@@ -26,7 +26,7 @@ struct DataverseUploadView<Settings: SettingsProviding>: View {
         VStack(spacing: 12) {
             Picker("Section", selection: $state.section) {
                 ForEach(UploadState.Section.allCases, id: \.self) { tab in
-                    Text(tab.rawValue).tag(tab)
+                    Text(LocalizedStringKey(tab.rawValue)).tag(tab)
                 }
             }
             .labelsHidden()
@@ -69,7 +69,7 @@ struct DataverseUploadView<Settings: SettingsProviding>: View {
                     }
                     LogView(entries: state.log, retryMessage: "", cancelMessage: "")
                     if !state.busy {
-                        Text(session.status.rawValue).font(.headline)
+                        Text(session.status.localized).font(.headline)
                         Text(session.summary)
                         action(session)
                     }
@@ -129,11 +129,11 @@ struct DataverseUploadView<Settings: SettingsProviding>: View {
                     Text(session.pid).font(.headline)
                     Text(session.server.absoluteString).foregroundStyle(.secondary)
                     Text(session.summary)
-                    Text("\(session.updated.formatted()) · \(session.status.rawValue)").font(.caption)
+                    Text("\(session.updated.formatted()) · \(session.status.localized)").font(.caption)
                 }
                 Spacer()
                 Button("Report") {
-                    state.log = session.rows.map { "\($0.decision.rawValue) · \($0.relative) \($0.detail)" }
+                    state.log = session.rows.map { "\($0.decision.localized) · \($0.relative) \($0.detail)" }
                     state.plan = session
                     state.message = ""
                     state.section = .analysis
@@ -241,7 +241,10 @@ struct DataverseUploadView<Settings: SettingsProviding>: View {
 
     private func suggestion(_ title: LocalizedStringKey, files: [URL], stale: Bool) -> some View {
         let missing = files.filter { url in
-            !state.items.contains(UploadItem(path: url.path, bookmark: nil))
+            !state.items.contains { item in
+                item == UploadItem(path: url.path, bookmark: nil) &&
+                (files.count == 1 || item.modelRoot == files.first?.deletingLastPathComponent().path)
+            }
         }
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -250,7 +253,10 @@ struct DataverseUploadView<Settings: SettingsProviding>: View {
                 Button("Add to selection") {
                     for url in missing {
                         let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
-                        state.items.append(UploadItem(path: url.path, bookmark: bookmark))
+                        let item = UploadItem(path: url.path, bookmark: bookmark,
+                                              modelRoot: files.count > 1 ? files.first?.deletingLastPathComponent().path : nil)
+                        state.items.removeAll { $0 == item }
+                        state.items.append(item)
                     }
                 }.disabled(missing.isEmpty)
             }
@@ -325,7 +331,7 @@ private struct DVReport: View {
                                 filter = kind
                             } label: {
                                 VStack {
-                                    Text("\(kind.rawValue) · \(rows.count)")
+                                    Text("\(kind.localized) · \(rows.count)")
                                     Text(rows.reduce(Int64(0)) { $0 + $1.size }, format: .byteCount(style: .file))
                                         .font(.caption)
                                 }.padding(4)
@@ -347,7 +353,7 @@ private struct DVReport: View {
                     }
                     Spacer()
                     Text(row.size, format: .byteCount(style: .file)).foregroundStyle(.secondary)
-                    Text(row.decision.rawValue)
+                    Text(row.decision.localized)
                         .foregroundStyle(row.decision == .conflict || row.decision == .failed ? Color.orange : Color.primary)
                         .frame(width: 145, alignment: .trailing)
                 }

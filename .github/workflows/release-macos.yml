@@ -20,6 +20,28 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
 
+      - name: Verify tag matches app version
+        run: |
+          set -euo pipefail
+          VERSION=$(xcodebuild -project IPA.xcodeproj -scheme IPA -configuration Release -showBuildSettings | awk '/ MARKETING_VERSION = / {print $3; exit}')
+          test "${GITHUB_REF_NAME}" = "v${VERSION}" || { echo "Tag does not match app version ${VERSION}" >&2; exit 1; }
+
+      - name: Run Swift tests
+        run: |
+          set -euo pipefail
+          xcodebuild -project IPA.xcodeproj -scheme IPA -destination "platform=macOS" \
+            CODE_SIGNING_ALLOWED=NO test
+
+      - name: Run Viewer tests
+        working-directory: ViewerKit
+        env:
+          CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          npm ci
+          npm test
+          npm run build
+          git diff --exit-code -- "../IPA/Modules/3D creation/Viewer/Resources/viewer.js"
+
       - name: Build unsigned Release app
         run: |
           set -euo pipefail
@@ -28,6 +50,7 @@ jobs:
             -scheme IPA \
             -configuration Release \
             -derivedDataPath build/DerivedData \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -45,6 +68,7 @@ jobs:
 
           ASSET_NAME="Integrated-Photogrammetry-Assistant-macOS-${GITHUB_REF_NAME:-manual}.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ASSET_NAME"
+          shasum -a 256 "$ASSET_NAME" > "$ASSET_NAME.sha256"
           echo "ASSET_NAME=$ASSET_NAME" >> "$GITHUB_ENV"
 
       - name: Write release notes
@@ -66,7 +90,7 @@ jobs:
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release edit "$TAG_NAME" --title "$TITLE" --notes-file release-notes.md
-            gh release upload "$TAG_NAME" "$ASSET_NAME" --clobber
+            gh release upload "$TAG_NAME" "$ASSET_NAME" "$ASSET_NAME.sha256" --clobber
           else
-            gh release create "$TAG_NAME" "$ASSET_NAME" --title "$TITLE" --notes-file release-notes.md
+            gh release create "$TAG_NAME" "$ASSET_NAME" "$ASSET_NAME.sha256" --title "$TITLE" --notes-file release-notes.md
           fi

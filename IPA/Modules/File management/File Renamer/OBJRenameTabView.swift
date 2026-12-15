@@ -33,11 +33,14 @@ struct OBJRenameTabView: View {
                     .textFieldStyle(RoundedBorderTextFieldStyle())
             }
 
-            // Rename button
-            Button("Rename") {
-                viewModel.rename()
+            HStack {
+                Button("Preview") { viewModel.preview() }
+                Button("Rename") { viewModel.rename() }
             }
-            .padding(.top)
+            Text("A backup of the original folder is kept next to the renamed folder.")
+                .foregroundColor(.secondary)
+                .font(.caption)
+                .padding(.top)
 
             // Display renaming results
             ScrollView {

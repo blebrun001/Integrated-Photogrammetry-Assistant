@@ -23,15 +23,15 @@
     "Temporary · Export to keep" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Temporaire · Exportez pour conserver le modèle"}}, "es": {"stringUnit": {"state": "translated", "value": "Temporal · Exporta para conservar el modelo"}}, "ca": {"stringUnit": {"state": "translated", "value": "Temporal · Exporta per conservar el model"}}}},
     "File format" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Format du fichier"}}, "es": {"stringUnit": {"state": "translated", "value": "Formato de archivo"}}, "ca": {"stringUnit": {"state": "translated", "value": "Format del fitxer"}}}},
     "GLB · Binary glTF with embedded materials and textures." : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "GLB · glTF binaire avec matériaux et textures intégrés."}}, "es": {"stringUnit": {"state": "translated", "value": "GLB · glTF binario con materiales y texturas integrados."}}, "ca": {"stringUnit": {"state": "translated", "value": "GLB · glTF binari amb materials i textures integrats."}}}},
-    "Last export" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Dernier export"}}, "es": {"stringUnit": {"state": "translated", "value": "Última exportación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Última exportació"}}}},
-    "Model edited since export" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle modifié depuis cet export"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo modificado desde esta exportación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model modificat des d’aquesta exportació"}}}},
+    "Last export" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Dernier export"}}, "es": {"stringUnit": {"state": "translated", "value": "Última exportación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Darrera exportació"}}}},
+    "Model edited since export" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle modifié depuis l’export"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo editado desde la exportación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model modificat des de l’exportació"}}}},
     "Show in Finder" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Afficher dans le Finder"}}, "es": {"stringUnit": {"state": "translated", "value": "Mostrar en el Finder"}}, "ca": {"stringUnit": {"state": "translated", "value": "Mostra al Finder"}}}},
     "Prepare Dataverse upload" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Préparer le dépôt Dataverse"}}, "es": {"stringUnit": {"state": "translated", "value": "Preparar el envío a Dataverse"}}, "ca": {"stringUnit": {"state": "translated", "value": "Prepara la pujada a Dataverse"}}}},
     "Add to selection" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ajouter à la sélection"}}, "es": {"stringUnit": {"state": "translated", "value": "Añadir a la selección"}}, "ca": {"stringUnit": {"state": "translated", "value": "Afegeix a la selecció"}}}},
-    "Source model" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle ouvert"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo abierto"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model obert"}}}},
+    "Source model" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle source"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo de origen"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model d’origen"}}}},
     "Model" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model"}}}},
     "Model to export" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modèle à exporter"}}, "es": {"stringUnit": {"state": "translated", "value": "Modelo para exportar"}}, "ca": {"stringUnit": {"state": "translated", "value": "Model per exportar"}}}},
-    "Select files and folders to compare with the draft." : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Sélectionnez les fichiers et dossiers à comparer avec le brouillon."}}, "es": {"stringUnit": {"state": "translated", "value": "Selecciona los archivos y carpetas que comparar con el borrador."}}, "ca": {"stringUnit": {"state": "translated", "value": "Selecciona els fitxers i les carpetes per comparar amb l’esborrany."}}}},
+    "Select files and folders to compare with the draft." : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Sélectionnez les fichiers et dossiers à comparer au brouillon."}}, "es": {"stringUnit": {"state": "translated", "value": "Selecciona los archivos y carpetas que comparar con el borrador."}}, "ca": {"stringUnit": {"state": "translated", "value": "Seleccioneu els fitxers i carpetes que cal comparar amb l’esborrany."}}}},
     "Analyze draft" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Analyser le brouillon"}}, "es": {"stringUnit": {"state": "translated", "value": "Analizar borrador"}}, "ca": {"stringUnit": {"state": "translated", "value": "Analitza l’esborrany"}}}},
     "Photos Import" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Import des photos"}}, "es": {"stringUnit": {"state": "translated", "value": "Importar fotos"}}, "ca": {"stringUnit": {"state": "translated", "value": "Importació de fotos"}}}},
     "Front orientation" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Orientation de face"}}, "es": {"stringUnit": {"state": "translated", "value": "Orientación frontal"}}, "ca": {"stringUnit": {"state": "translated", "value": "Orientació frontal"}}}},
@@ -80,7 +80,7 @@
     "Click on the model surface." : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Cliquez sur la surface du modèle."}}, "es": {"stringUnit": {"state": "translated", "value": "Haz clic en la superficie del modelo."}}, "ca": {"stringUnit": {"state": "translated", "value": "Fes clic a la superfície del model."}}}},
     "Choose where to save the reconstructed model." : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Choisissez où enregistrer le modèle reconstruit."}}, "es": {"stringUnit": {"state": "translated", "value": "Elige dónde guardar el modelo reconstruido."}}, "ca": {"stringUnit": {"state": "translated", "value": "Tria on desar el model reconstruït."}}}},
     "All photos" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Toutes"}}, "es": {"stringUnit": {"state": "translated", "value": "Todas"}}, "ca": {"stringUnit": {"state": "translated", "value": "Totes"}}}},
-    "Excluded" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Écartées"}}, "es": {"stringUnit": {"state": "translated", "value": "Excluidas"}}, "ca": {"stringUnit": {"state": "translated", "value": "Excloses"}}}},
+    "Excluded" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Exclu"}}, "es": {"stringUnit": {"state": "translated", "value": "Excluido"}}, "ca": {"stringUnit": {"state": "translated", "value": "Exclòs"}}}},
     "Flagged" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Signalées"}}, "es": {"stringUnit": {"state": "translated", "value": "Marcadas"}}, "ca": {"stringUnit": {"state": "translated", "value": "Marcades"}}}},
     "Selection" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Sélection"}}, "es": {"stringUnit": {"state": "translated", "value": "Selección"}}, "ca": {"stringUnit": {"state": "translated", "value": "Selecció"}}}},
     "Select visible" : {"extractionState": "manual", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Sélectionner les photos visibles"}}, "es": {"stringUnit": {"state": "translated", "value": "Seleccionar las fotos visibles"}}, "ca": {"stringUnit": {"state": "translated", "value": "Selecciona les fotos visibles"}}}},
@@ -2220,18 +2220,9 @@
       "comment" : "A stepper control that lets the user select how often the index is refreshed based on the number of files processed. The argument is the current selection for the number of files.",
       "isCommentAutoGenerated" : true
     },
-    "%lld item(s)" : {
-      "comment" : "A label and button in a row at the top of the file list view, showing the number of items and providing options to add more, clear them, or do nothing.",
-      "isCommentAutoGenerated" : true
-    },
-    "%lld item(s) selected" : {
-      "comment" : "A label showing the number of items selected for upload. The argument is the count of selected items.",
-      "isCommentAutoGenerated" : true
-    },
-    "%lld s" : {
-      "comment" : "A stepper control that lets the user select an interval for refreshing the index in seconds. The value shown is the current selection.",
-      "isCommentAutoGenerated" : true
-    },
+    "%lld item(s)" : {"comment": "A label and button in a row at the top of the file list view, showing the number of items and providing options to add more, clear them, or do nothing.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "%lld élément(s)"}}, "es": {"stringUnit": {"state": "translated", "value": "%lld elemento(s)"}}, "ca": {"stringUnit": {"state": "translated", "value": "%lld element(s)"}}}},
+    "%lld item(s) selected" : {"comment": "A label showing the number of items selected for upload. The argument is the count of selected items.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "%lld élément(s) sélectionné(s)"}}, "es": {"stringUnit": {"state": "translated", "value": "%lld elemento(s) seleccionado(s)"}}, "ca": {"stringUnit": {"state": "translated", "value": "%lld element(s) seleccionat(s)"}}}},
+    "%lld s" : {"comment": "A stepper control that lets the user select an interval for refreshing the index in seconds. The value shown is the current selection.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "%lld s"}}, "es": {"stringUnit": {"state": "translated", "value": "%lld s"}}, "ca": {"stringUnit": {"state": "translated", "value": "%lld s"}}}},
     "%lld selected elements" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2500,9 +2491,7 @@
         }
       }
     },
-    "Add files to enable upload" : {
-
-    },
+    "Add files to enable upload" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ajoutez des fichiers pour activer le transfert"}}, "es": {"stringUnit": {"state": "translated", "value": "Añade archivos para activar la carga"}}, "ca": {"stringUnit": {"state": "translated", "value": "Afegiu fitxers per activar la càrrega"}}}},
     "Add this size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2532,10 +2521,7 @@
         }
       }
     },
-    "Add…" : {
-      "comment" : "A button that allows the user to add files or folders.",
-      "isCommentAutoGenerated" : true
-    },
+    "Add…" : {"comment": "A button that allows the user to add files or folders.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ajouter…"}}, "es": {"stringUnit": {"state": "translated", "value": "Añadir…"}}, "ca": {"stringUnit": {"state": "translated", "value": "Afegeix…"}}}},
     "Adresse du Dataverse par défaut:" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2681,14 +2667,8 @@
         }
       }
     },
-    "API key" : {
-      "comment" : "A placeholder text for an API key field.",
-      "isCommentAutoGenerated" : true
-    },
-    "API Key" : {
-      "comment" : "A label for the API key field in the dataverse upload configuration screen.",
-      "isCommentAutoGenerated" : true
-    },
+    "API key" : {"comment": "A placeholder text for an API key field.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Clé API"}}, "es": {"stringUnit": {"state": "translated", "value": "Clave API"}}, "ca": {"stringUnit": {"state": "translated", "value": "Clau API"}}}},
+    "API Key" : {"comment": "A label for the API key field in the dataverse upload configuration screen.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Clé API"}}, "es": {"stringUnit": {"state": "translated", "value": "Clave API"}}, "ca": {"stringUnit": {"state": "translated", "value": "Clau API"}}}},
     "API response:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2864,10 +2844,7 @@
         }
       }
     },
-    "Auto resume" : {
-      "comment" : "A toggle that enables automatic resumption of uploads that fail.",
-      "isCommentAutoGenerated" : true
-    },
+    "Auto resume" : {"comment": "A toggle that enables automatic resumption of uploads that fail.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Reprise automatique"}}, "es": {"stringUnit": {"state": "translated", "value": "Reanudación automática"}}, "ca": {"stringUnit": {"state": "translated", "value": "Represa automàtica"}}}},
     "Auto Scale" : {
       "comment" : "Sidebar entry for semi-automatic scaling",
       "localizations" : {
@@ -3274,10 +3251,7 @@
         }
       }
     },
-    "Checksum" : {
-      "comment" : "A toggle that enables or disables checksum-based duplicate detection.",
-      "isCommentAutoGenerated" : true
-    },
+    "Checksum" : {"comment": "A toggle that enables or disables checksum-based duplicate detection.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Somme de contrôle"}}, "es": {"stringUnit": {"state": "translated", "value": "Suma de verificación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Suma de verificació"}}}},
     "Choose" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3307,9 +3281,7 @@
         }
       }
     },
-    "Clear" : {
-
-    },
+    "Clear" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Effacer"}}, "es": {"stringUnit": {"state": "translated", "value": "Borrar"}}, "ca": {"stringUnit": {"state": "translated", "value": "Esborra"}}}},
     "Click to inspect the target in detail." : {
       "comment" : "Hint for inspecting detected target",
       "localizations" : {
@@ -3397,10 +3369,7 @@
         }
       }
     },
-    "Commands" : {
-      "comment" : "A section header for the controls and status information in the data upload view.",
-      "isCommentAutoGenerated" : true
-    },
+    "Commands" : {"comment": "A section header for the controls and status information in the data upload view.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Commandes"}}, "es": {"stringUnit": {"state": "translated", "value": "Comandos"}}, "ca": {"stringUnit": {"state": "translated", "value": "Ordres"}}}},
     "COMMENTS\n--------\n" : {
       "comment" : "README header for comments",
       "extractionState" : "stale",
@@ -3666,13 +3635,8 @@
         }
       }
     },
-    "Control filtering, retries, and cache refreshes before the app talks to Dataverse." : {
-      "comment" : "Upload options help text"
-    },
-    "Copy Log" : {
-      "comment" : "A button that copies the upload log to the user's clipboard.",
-      "isCommentAutoGenerated" : true
-    },
+    "Control filtering, retries, and cache refreshes before the app talks to Dataverse." : {"comment": "Upload options help text", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Configurez les filtres, les nouvelles tentatives et l’actualisation du cache avant la connexion à Dataverse."}}, "es": {"stringUnit": {"state": "translated", "value": "Configura filtros, reintentos y actualización de caché antes de conectar con Dataverse."}}, "ca": {"stringUnit": {"state": "translated", "value": "Configureu filtres, reintents i actualització de la memòria cau abans de connectar amb Dataverse."}}}},
+    "Copy Log" : {"comment": "A button that copies the upload log to the user's clipboard.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Copier le journal"}}, "es": {"stringUnit": {"state": "translated", "value": "Copiar registro"}}, "ca": {"stringUnit": {"state": "translated", "value": "Copia el registre"}}}},
     "Create 'photos' subfolder" : {
       "comment" : "Toggle to create photos subfolder",
       "localizations" : {
@@ -3702,9 +3666,7 @@
         }
       }
     },
-    "Create folder" : {
-      "comment" : "Button to create bone folder"
-    },
+    "Create folder" : {"comment": "Button to create bone folder", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Créer un dossier"}}, "es": {"stringUnit": {"state": "translated", "value": "Crear carpeta"}}, "ca": {"stringUnit": {"state": "translated", "value": "Crea una carpeta"}}}},
     "Create new file (_scaled)" : {
       "comment" : "Button to save scaled copy",
       "localizations" : {
@@ -3792,10 +3754,7 @@
         }
       }
     },
-    "Dataset" : {
-      "comment" : "A label describing the dataset field in the command preview view.",
-      "isCommentAutoGenerated" : true
-    },
+    "Dataset" : {"comment": "A label describing the dataset field in the command preview view.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Jeu de données"}}, "es": {"stringUnit": {"state": "translated", "value": "Conjunto de datos"}}, "ca": {"stringUnit": {"state": "translated", "value": "Conjunt de dades"}}}},
     "Dataset DOI:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4001,10 +3960,7 @@
         }
       }
     },
-    "Dataverse Connection" : {
-      "comment" : "A section header for configuring the connection to a Dataverse instance.",
-      "isCommentAutoGenerated" : true
-    },
+    "Dataverse Connection" : {"comment": "A section header for configuring the connection to a Dataverse instance.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Connexion Dataverse"}}, "es": {"stringUnit": {"state": "translated", "value": "Conexión a Dataverse"}}, "ca": {"stringUnit": {"state": "translated", "value": "Connexió a Dataverse"}}}},
     "Dataverse Upload" : {
       "comment" : "Sidebar entry for Dataverse upload module",
       "localizations" : {
@@ -4237,10 +4193,7 @@
         }
       }
     },
-    "Direct upload" : {
-      "comment" : "A toggle option that enables direct uploads to the dataset.",
-      "isCommentAutoGenerated" : true
-    },
+    "Direct upload" : {"comment": "A toggle option that enables direct uploads to the dataset.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Transfert direct"}}, "es": {"stringUnit": {"state": "translated", "value": "Carga directa"}}, "ca": {"stringUnit": {"state": "translated", "value": "Càrrega directa"}}}},
     "Disp" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4425,13 +4378,8 @@
       "comment" : "A placeholder text for a DOI or persistent ID field.",
       "isCommentAutoGenerated" : true
     },
-    "Drag folders or click “Add…” to stage files for upload." : {
-      "comment" : "Empty selection hint"
-    },
-    "Drop files or folders" : {
-      "comment" : "A label describing the action to take when dropping files or folders.",
-      "isCommentAutoGenerated" : true
-    },
+    "Drag folders or click “Add…” to stage files for upload." : {"comment": "Empty selection hint", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Déposez des dossiers ou cliquez sur « Ajouter… » pour préparer le transfert."}}, "es": {"stringUnit": {"state": "translated", "value": "Arrastra carpetas o pulsa «Añadir…» para preparar la carga."}}, "ca": {"stringUnit": {"state": "translated", "value": "Arrossegueu carpetes o feu clic a «Afegeix…» per preparar la càrrega."}}}},
+    "Drop files or folders" : {"comment": "A label describing the action to take when dropping files or folders.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Déposez des fichiers ou dossiers"}}, "es": {"stringUnit": {"state": "translated", "value": "Suelta archivos o carpetas"}}, "ca": {"stringUnit": {"state": "translated", "value": "Deixeu anar fitxers o carpetes"}}}},
     "e.g. 12.5" : {
       "comment" : "Placeholder for manual measurement input",
       "localizations" : {
@@ -4606,14 +4554,8 @@
         }
       }
     },
-    "Exclude" : {
-      "comment" : "A label for the \"Exclude\" setting in the command preview view.",
-      "isCommentAutoGenerated" : true
-    },
-    "Exclude regex" : {
-      "comment" : "A label for a text field that lets users specify regex patterns to exclude from upload.",
-      "isCommentAutoGenerated" : true
-    },
+    "Exclude" : {"comment": "A label for the \"Exclude\" setting in the command preview view.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Exclure"}}, "es": {"stringUnit": {"state": "translated", "value": "Excluir"}}, "ca": {"stringUnit": {"state": "translated", "value": "Exclou"}}}},
+    "Exclude regex" : {"comment": "A label for a text field that lets users specify regex patterns to exclude from upload.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Expression régulière d’exclusion"}}, "es": {"stringUnit": {"state": "translated", "value": "Expresión regular de exclusión"}}, "ca": {"stringUnit": {"state": "translated", "value": "Expressió regular d’exclusió"}}}},
     "Existing marker selected: side %@ cm." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5578,14 +5520,8 @@
         }
       }
     },
-    "Index (files)" : {
-      "comment" : "A label for the number of files after which the index should be refreshed.",
-      "isCommentAutoGenerated" : true
-    },
-    "Index (time)" : {
-      "comment" : "A label describing the frequency with which the index is refreshed based on time.",
-      "isCommentAutoGenerated" : true
-    },
+    "Index (files)" : {"comment": "A label for the number of files after which the index should be refreshed.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Index (fichiers)"}}, "es": {"stringUnit": {"state": "translated", "value": "Índice (archivos)"}}, "ca": {"stringUnit": {"state": "translated", "value": "Índex (fitxers)"}}}},
+    "Index (time)" : {"comment": "A label describing the frequency with which the index is refreshed based on time.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Index (temps)"}}, "es": {"stringUnit": {"state": "translated", "value": "Índice (tiempo)"}}, "ca": {"stringUnit": {"state": "translated", "value": "Índex (temps)"}}}},
     "Integrated Photogrammetry Assistant" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5762,9 +5698,7 @@
         }
       }
     },
-    "Keep the app in the foreground to follow retries and byte counters in real time." : {
-      "comment" : "Log help text"
-    },
+    "Keep the app in the foreground to follow retries and byte counters in real time." : {"comment": "Log help text", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Gardez l’application au premier plan pour suivre les tentatives et les compteurs."}}, "es": {"stringUnit": {"state": "translated", "value": "Mantén la aplicación en primer plano para seguir los reintentos y contadores."}}, "ca": {"stringUnit": {"state": "translated", "value": "Manteniu l’aplicació en primer pla per seguir els reintents i comptadors."}}}},
     "L'application va redémarrer pour appliquer la langue." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5911,9 +5845,7 @@
         }
       }
     },
-    "Launch, stop, or copy logs from the current upload session." : {
-      "comment" : "Commands help text"
-    },
+    "Launch, stop, or copy logs from the current upload session." : {"comment": "Commands help text", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Démarrez ou arrêtez la session, ou copiez son journal."}}, "es": {"stringUnit": {"state": "translated", "value": "Inicia o detén la sesión, o copia su registro."}}, "ca": {"stringUnit": {"state": "translated", "value": "Inicieu o atureu la sessió, o copieu-ne el registre."}}}},
     "Licence:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6032,41 +5964,9 @@
         }
       }
     },
-    "Link the uploader to the correct Dataverse instance and dataset draft." : {
-      "comment" : "Connection help text"
-    },
-    "Live Log" : {
-      "comment" : "A section header that indicates the live log of the upload process.",
-      "isCommentAutoGenerated" : true
-    },
-    "Low" : {
-      "localizations" : {
-        "ca" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Baixa"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Low"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bajo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basse"
-          }
-        }
-      }
-    },
+    "Link the uploader to the correct Dataverse instance and dataset draft." : {"comment": "Connection help text", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Reliez le transfert à la bonne instance Dataverse et au bon brouillon."}}, "es": {"stringUnit": {"state": "translated", "value": "Conecta la carga a la instancia de Dataverse y al borrador correctos."}}, "ca": {"stringUnit": {"state": "translated", "value": "Connecteu la càrrega a la instància de Dataverse i a l’esborrany correctes."}}}},
+    "Live Log" : {"comment": "A section header that indicates the live log of the upload process.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Journal en direct"}}, "es": {"stringUnit": {"state": "translated", "value": "Registro en directo"}}, "ca": {"stringUnit": {"state": "translated", "value": "Registre en directe"}}}},
+    "Low" : {"localizations": {"ca": {"stringUnit": {"state": "translated", "value": "Baix"}}, "en": {"stringUnit": {"state": "translated", "value": "Low"}}, "es": {"stringUnit": {"state": "translated", "value": "Bajo"}}, "fr": {"stringUnit": {"state": "translated", "value": "Faible"}}}},
     "Main folder read error: %@" : {
       "comment" : "Status when reading main folder fails",
       "localizations" : {
@@ -7319,9 +7219,7 @@
         }
       }
     },
-    "Open Dataverse upload" : {
-      "comment" : "Button to open Dataverse upload module"
-    },
+    "Open Dataverse upload" : {"comment": "Button to open Dataverse upload module", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ouvrir le transfert Dataverse"}}, "es": {"stringUnit": {"state": "translated", "value": "Abrir la carga a Dataverse"}}, "ca": {"stringUnit": {"state": "translated", "value": "Obre la càrrega a Dataverse"}}}},
     "Overwrite original" : {
       "comment" : "Button to overwrite the original file",
       "localizations" : {
@@ -7989,9 +7887,7 @@
         }
       }
     },
-    "Review the staged files and the command that the app will run." : {
-      "comment" : "Selection help text"
-    },
+    "Review the staged files and the command that the app will run." : {"comment": "Selection help text", "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Vérifiez les fichiers préparés et la commande à exécuter."}}, "es": {"stringUnit": {"state": "translated", "value": "Revisa los archivos preparados y el comando que se ejecutará."}}, "ca": {"stringUnit": {"state": "translated", "value": "Reviseu els fitxers preparats i l’ordre que s’executarà."}}}},
     "Rough" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8166,10 +8062,7 @@
         }
       }
     },
-    "Section" : {
-      "comment" : "A label for the segmented control that switches between configuration and monitoring views.",
-      "isCommentAutoGenerated" : true
-    },
+    "Section" : {"comment": "A label for the segmented control that switches between configuration and monitoring views.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Section"}}, "es": {"stringUnit": {"state": "translated", "value": "Sección"}}, "ca": {"stringUnit": {"state": "translated", "value": "Secció"}}}},
     "Select a detected target to start the computation." : {
       "comment" : "Instruction when no target selected",
       "localizations" : {
@@ -8344,34 +8237,7 @@
         }
       }
     },
-    "Select Folder" : {
-      "localizations" : {
-        "ca" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seleccionar carpeta"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select folder"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Seleccionar carpeta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélectionner dossier"
-          }
-        }
-      }
-    },
+    "Select Folder" : {"localizations": {"ca": {"stringUnit": {"state": "translated", "value": "Seleccioneu una carpeta"}}, "en": {"stringUnit": {"state": "translated", "value": "Select folder"}}, "es": {"stringUnit": {"state": "translated", "value": "Seleccionar carpeta"}}, "fr": {"stringUnit": {"state": "translated", "value": "Sélectionner un dossier"}}}},
     "Select folder/file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8575,10 +8441,7 @@
         }
       }
     },
-    "Selection & Summary" : {
-      "comment" : "A group box header that indicates the section for selecting files and viewing upload details.",
-      "isCommentAutoGenerated" : true
-    },
+    "Selection & Summary" : {"comment": "A group box header that indicates the section for selecting files and viewing upload details.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Sélection et résumé"}}, "es": {"stringUnit": {"state": "translated", "value": "Selección y resumen"}}, "ca": {"stringUnit": {"state": "translated", "value": "Selecció i resum"}}}},
     "Senescent" : {
       "comment" : "Life stage option senescent",
       "localizations" : {
@@ -8695,10 +8558,7 @@
         }
       }
     },
-    "Server" : {
-      "comment" : "A label describing the server setting in the command preview.",
-      "isCommentAutoGenerated" : true
-    },
+    "Server" : {"comment": "A label describing the server setting in the command preview.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Serveur"}}, "es": {"stringUnit": {"state": "translated", "value": "Servidor"}}, "ca": {"stringUnit": {"state": "translated", "value": "Servidor"}}}},
     "Sex:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10124,10 +9984,7 @@
         }
       }
     },
-    "Upload Options" : {
-      "comment" : "A section header in the dataverse upload view that indicates the purpose of the related content.",
-      "isCommentAutoGenerated" : true
-    },
+    "Upload Options" : {"comment": "A section header in the dataverse upload view that indicates the purpose of the related content.", "isCommentAutoGenerated": true, "localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Options de transfert"}}, "es": {"stringUnit": {"state": "translated", "value": "Opciones de carga"}}, "ca": {"stringUnit": {"state": "translated", "value": "Opcions de càrrega"}}}},
     "Usda" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10447,6 +10304,64 @@
         }
       }
     }
-  },
+  ,
+    "Configuration" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Configuration"}}, "es": {"stringUnit": {"state": "translated", "value": "Configuración"}}, "ca": {"stringUnit": {"state": "translated", "value": "Configuració"}}}},
+    "Analysis" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Analyse"}}, "es": {"stringUnit": {"state": "translated", "value": "Análisis"}}, "ca": {"stringUnit": {"state": "translated", "value": "Anàlisi"}}}},
+    "Transfer" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Transfert"}}, "es": {"stringUnit": {"state": "translated", "value": "Transferencia"}}, "ca": {"stringUnit": {"state": "translated", "value": "Transferència"}}}},
+    "History" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Historique"}}, "es": {"stringUnit": {"state": "translated", "value": "Historial"}}, "ca": {"stringUnit": {"state": "translated", "value": "Historial"}}}},
+    "Ready" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Prêt"}}, "es": {"stringUnit": {"state": "translated", "value": "Listo"}}, "ca": {"stringUnit": {"state": "translated", "value": "Preparat"}}}},
+    "Verified duplicate" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Doublon vérifié"}}, "es": {"stringUnit": {"state": "translated", "value": "Duplicado verificado"}}, "ca": {"stringUnit": {"state": "translated", "value": "Duplicat verificat"}}}},
+    "Same path & size" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Même chemin et taille"}}, "es": {"stringUnit": {"state": "translated", "value": "Misma ruta y tamaño"}}, "ca": {"stringUnit": {"state": "translated", "value": "Mateix camí i mida"}}}},
+    "Conflict" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Conflit"}}, "es": {"stringUnit": {"state": "translated", "value": "Conflicto"}}, "ca": {"stringUnit": {"state": "translated", "value": "Conflicte"}}}},
+    "Uploaded" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Transféré"}}, "es": {"stringUnit": {"state": "translated", "value": "Cargado"}}, "ca": {"stringUnit": {"state": "translated", "value": "Carregat"}}}},
+    "Failed" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Échec"}}, "es": {"stringUnit": {"state": "translated", "value": "Fallido"}}, "ca": {"stringUnit": {"state": "translated", "value": "Error"}}}},
+    "Analyzed" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Analysé"}}, "es": {"stringUnit": {"state": "translated", "value": "Analizado"}}, "ca": {"stringUnit": {"state": "translated", "value": "Analitzat"}}}},
+    "Interrupted" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Interrompu"}}, "es": {"stringUnit": {"state": "translated", "value": "Interrumpido"}}, "ca": {"stringUnit": {"state": "translated", "value": "Interromput"}}}},
+    "Paused" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "En pause"}}, "es": {"stringUnit": {"state": "translated", "value": "En pausa"}}, "ca": {"stringUnit": {"state": "translated", "value": "En pausa"}}}},
+    "Cancelled" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Annulé"}}, "es": {"stringUnit": {"state": "translated", "value": "Cancelado"}}, "ca": {"stringUnit": {"state": "translated", "value": "Cancel·lat"}}}},
+    "Finished" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Terminé"}}, "es": {"stringUnit": {"state": "translated", "value": "Finalizado"}}, "ca": {"stringUnit": {"state": "translated", "value": "Finalitzat"}}}},
+    "Finished with errors" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Terminé avec erreurs"}}, "es": {"stringUnit": {"state": "translated", "value": "Finalizado con errores"}}, "ca": {"stringUnit": {"state": "translated", "value": "Finalitzat amb errors"}}}},
+    "Multiple local sources target this path" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Plusieurs fichiers locaux visent ce chemin"}}, "es": {"stringUnit": {"state": "translated", "value": "Varios archivos locales apuntan a esta ruta"}}, "ca": {"stringUnit": {"state": "translated", "value": "Diversos fitxers locals apunten a aquest camí"}}}},
+    "Remote path already used with different or ambiguous metadata" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ce chemin distant possède des métadonnées différentes ou ambiguës"}}, "es": {"stringUnit": {"state": "translated", "value": "La ruta remota tiene metadatos diferentes o ambiguos"}}, "ca": {"stringUnit": {"state": "translated", "value": "El camí remot té metadades diferents o ambigües"}}}},
+    "Invalid server URL" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "URL du serveur invalide"}}, "es": {"stringUnit": {"state": "translated", "value": "URL del servidor no válida"}}, "ca": {"stringUnit": {"state": "translated", "value": "URL del servidor no vàlid"}}}},
+    "Direct-upload init did not provide a URL" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "L’initialisation du transfert direct n’a pas fourni d’URL"}}, "es": {"stringUnit": {"state": "translated", "value": "La inicialización de la carga directa no proporcionó una URL"}}, "ca": {"stringUnit": {"state": "translated", "value": "La inicialització de la càrrega directa no ha proporcionat cap URL"}}}},
+    "Destination changed" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "La destination a changé"}}, "es": {"stringUnit": {"state": "translated", "value": "El destino ha cambiado"}}, "ca": {"stringUnit": {"state": "translated", "value": "La destinació ha canviat"}}}},
+    "Source changed. Analyze the selection again." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "La source a changé. Analysez à nouveau la sélection."}}, "es": {"stringUnit": {"state": "translated", "value": "La fuente ha cambiado. Analiza de nuevo la selección."}}, "ca": {"stringUnit": {"state": "translated", "value": "La font ha canviat. Analitzeu de nou la selecció."}}}},
+    "Clean up temporary reconstructions…" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Nettoyer les reconstructions temporaires…"}}, "es": {"stringUnit": {"state": "translated", "value": "Limpiar reconstrucciones temporales…"}}, "ca": {"stringUnit": {"state": "translated", "value": "Neteja les reconstruccions temporals…"}}}},
+    "Move temporary reconstructions to the Trash?" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Placer les reconstructions temporaires dans la corbeille ?"}}, "es": {"stringUnit": {"state": "translated", "value": "¿Mover las reconstrucciones temporales a la papelera?"}}, "ca": {"stringUnit": {"state": "translated", "value": "Voleu moure les reconstruccions temporals a la paperera?"}}}},
+    "Move to Trash" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Placer dans la corbeille"}}, "es": {"stringUnit": {"state": "translated", "value": "Mover a la papelera"}}, "ca": {"stringUnit": {"state": "translated", "value": "Mou a la paperera"}}}},
+    "The model currently open in the viewer is kept. Other temporary reconstructions, including unexported results, will be moved to the Trash." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Le modèle ouvert dans le Viewer est conservé. Les autres reconstructions temporaires, y compris les résultats non exportés, seront placées dans la corbeille."}}, "es": {"stringUnit": {"state": "translated", "value": "Se conserva el modelo abierto en el visor. Las demás reconstrucciones temporales, incluidos los resultados no exportados, se moverán a la papelera."}}, "ca": {"stringUnit": {"state": "translated", "value": "Es conserva el model obert al visor. Les altres reconstruccions temporals, inclosos els resultats no exportats, es mouran a la paperera."}}}},
+    "Temporary reconstructions moved to the Trash." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Reconstructions temporaires placées dans la corbeille."}}, "es": {"stringUnit": {"state": "translated", "value": "Reconstrucciones temporales movidas a la papelera."}}, "ca": {"stringUnit": {"state": "translated", "value": "Reconstruccions temporals mogudes a la paperera."}}}},
+    "Unsaved changes" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Modifications non enregistrées"}}, "es": {"stringUnit": {"state": "translated", "value": "Cambios sin guardar"}}, "ca": {"stringUnit": {"state": "translated", "value": "Canvis sense desar"}}}},
+    "Opening another model will discard changes that have not been exported." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Ouvrir un autre modèle supprimera les modifications non exportées."}}, "es": {"stringUnit": {"state": "translated", "value": "Abrir otro modelo descartará los cambios no exportados."}}, "ca": {"stringUnit": {"state": "translated", "value": "Obrir un altre model descartarà els canvis no exportats."}}}},
+    "Keep current model" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Conserver le modèle actuel"}}, "es": {"stringUnit": {"state": "translated", "value": "Conservar el modelo actual"}}, "ca": {"stringUnit": {"state": "translated", "value": "Conserva el model actual"}}}},
+    "Discard changes" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Abandonner les modifications"}}, "es": {"stringUnit": {"state": "translated", "value": "Descartar cambios"}}, "ca": {"stringUnit": {"state": "translated", "value": "Descarta els canvis"}}}},
+    "A backup of the original folder is kept next to the renamed folder." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Une sauvegarde du dossier original est conservée à côté du dossier renommé."}}, "es": {"stringUnit": {"state": "translated", "value": "Se conserva una copia de seguridad junto a la carpeta renombrada."}}, "ca": {"stringUnit": {"state": "translated", "value": "Es conserva una còpia de seguretat al costat de la carpeta reanomenada."}}}},
+    "No active transfer" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Aucun transfert en cours"}}, "es": {"stringUnit": {"state": "translated", "value": "Ninguna transferencia activa"}}, "ca": {"stringUnit": {"state": "translated", "value": "Cap transferència activa"}}}},
+    "Cancel transfer" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Annuler le transfert"}}, "es": {"stringUnit": {"state": "translated", "value": "Cancelar transferencia"}}, "ca": {"stringUnit": {"state": "translated", "value": "Cancel·la la transferència"}}}},
+    "Completed files stay in the draft. Resume remaining files from History." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Les fichiers transférés restent dans le brouillon. Reprenez les autres depuis l’historique."}}, "es": {"stringUnit": {"state": "translated", "value": "Los archivos transferidos permanecen en el borrador. Reanuda los demás desde el historial."}}, "ca": {"stringUnit": {"state": "translated", "value": "Els fitxers transferits resten a l’esborrany. Repreneu els altres des de l’historial."}}}},
+    "Analyzing draft…" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Analyse du brouillon…"}}, "es": {"stringUnit": {"state": "translated", "value": "Analizando borrador…"}}, "ca": {"stringUnit": {"state": "translated", "value": "S’està analitzant l’esborrany…"}}}},
+    "Report" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Rapport"}}, "es": {"stringUnit": {"state": "translated", "value": "Informe"}}, "ca": {"stringUnit": {"state": "translated", "value": "Informe"}}}},
+    "No transfers yet" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Aucun transfert pour le moment"}}, "es": {"stringUnit": {"state": "translated", "value": "Todavía no hay transferencias"}}, "ca": {"stringUnit": {"state": "translated", "value": "Encara no hi ha transferències"}}}},
+    "Automatic retries" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Nouvelles tentatives automatiques"}}, "es": {"stringUnit": {"state": "translated", "value": "Reintentos automáticos"}}, "ca": {"stringUnit": {"state": "translated", "value": "Reintents automàtics"}}}},
+    "Verify checksums" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Vérifier les sommes de contrôle"}}, "es": {"stringUnit": {"state": "translated", "value": "Verificar sumas de comprobación"}}, "ca": {"stringUnit": {"state": "translated", "value": "Verifica les sumes de verificació"}}}},
+    "Conflicts and unverified matches are skipped. Resume retries only failed and pending files." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Les conflits et correspondances non vérifiées sont ignorés. La reprise ne traite que les fichiers en échec ou en attente."}}, "es": {"stringUnit": {"state": "translated", "value": "Se omiten los conflictos y coincidencias no verificadas. La reanudación solo procesa los archivos pendientes o fallidos."}}, "ca": {"stringUnit": {"state": "translated", "value": "S’ometen els conflictes i les coincidències no verificades. La represa només processa els fitxers pendents o fallits."}}}},
+    "Working…" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Traitement en cours…"}}, "es": {"stringUnit": {"state": "translated", "value": "Procesando…"}}, "ca": {"stringUnit": {"state": "translated", "value": "S’està processant…"}}}},
+    "Analyze a selection in Configuration" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Analysez une sélection dans Configuration"}}, "es": {"stringUnit": {"state": "translated", "value": "Analiza una selección en Configuración"}}, "ca": {"stringUnit": {"state": "translated", "value": "Analitzeu una selecció a Configuració"}}}},
+    "Cancel this transfer?" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Annuler ce transfert ?"}}, "es": {"stringUnit": {"state": "translated", "value": "¿Cancelar esta transferencia?"}}, "ca": {"stringUnit": {"state": "translated", "value": "Voleu cancel·lar aquesta transferència?"}}}},
+    "Pausing after this file…" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Mise en pause après ce fichier…"}}, "es": {"stringUnit": {"state": "translated", "value": "Pausa después de este archivo…"}}, "ca": {"stringUnit": {"state": "translated", "value": "Pausa després d’aquest fitxer…"}}}},
+    "Pause" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Mettre en pause"}}, "es": {"stringUnit": {"state": "translated", "value": "Pausar"}}, "ca": {"stringUnit": {"state": "translated", "value": "Pausa"}}}},
+    "Configuration changed. Analyze again." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "La configuration a changé. Relancez l’analyse."}}, "es": {"stringUnit": {"state": "translated", "value": "La configuración ha cambiado. Analiza de nuevo."}}, "ca": {"stringUnit": {"state": "translated", "value": "La configuració ha canviat. Torneu a analitzar."}}}},
+    "Set the same server and dataset and enter your API key to resume." : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Indiquez le même serveur et jeu de données et saisissez votre clé API pour reprendre."}}, "es": {"stringUnit": {"state": "translated", "value": "Indica el mismo servidor y conjunto de datos e introduce tu clave API para reanudar."}}, "ca": {"stringUnit": {"state": "translated", "value": "Indiqueu el mateix servidor i conjunt de dades i introduïu la clau API per reprendre."}}}},
+    "JSON decoding failed: %@" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Échec du décodage JSON : %@"}}, "es": {"stringUnit": {"state": "translated", "value": "Error al decodificar JSON: %@"}}, "ca": {"stringUnit": {"state": "translated", "value": "Error en descodificar JSON: %@"}}}},
+    "API status not OK: %@" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Statut API incorrect : %@"}}, "es": {"stringUnit": {"state": "translated", "value": "Estado de API incorrecto: %@"}}, "ca": {"stringUnit": {"state": "translated", "value": "Estat de l’API incorrecte: %@"}}}},
+    "Network error (%lld): %@" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Erreur réseau (%lld) : %@"}}, "es": {"stringUnit": {"state": "translated", "value": "Error de red (%lld): %@"}}, "ca": {"stringUnit": {"state": "translated", "value": "Error de xarxa (%lld): %@"}}}},
+    "Network error (%lld)" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Erreur réseau (%lld)"}}, "es": {"stringUnit": {"state": "translated", "value": "Error de red (%lld)"}}, "ca": {"stringUnit": {"state": "translated", "value": "Error de xarxa (%lld)"}}}},
+    "Part %lld / %lld" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Partie %lld / %lld"}}, "es": {"stringUnit": {"state": "translated", "value": "Parte %lld / %lld"}}, "ca": {"stringUnit": {"state": "translated", "value": "Part %lld / %lld"}}}},
+    "Retry %lld · %@" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Nouvelle tentative %lld · %@"}}, "es": {"stringUnit": {"state": "translated", "value": "Reintento %lld · %@"}}, "ca": {"stringUnit": {"state": "translated", "value": "Reintent %lld · %@"}}}},
+    "Invalid multipart size or part count" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Taille ou nombre de parties invalide"}}, "es": {"stringUnit": {"state": "translated", "value": "Tamaño o número de partes no válido"}}, "ca": {"stringUnit": {"state": "translated", "value": "Mida o nombre de parts no vàlid"}}}},
+    "Missing ETag for part %lld" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "ETag manquant pour la partie %lld"}}, "es": {"stringUnit": {"state": "translated", "value": "Falta ETag para la parte %lld"}}, "ca": {"stringUnit": {"state": "translated", "value": "Falta l’ETag per a la part %lld"}}}},
+    "File truncated during transfer" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Fichier tronqué pendant le transfert"}}, "es": {"stringUnit": {"state": "translated", "value": "Archivo truncado durante la transferencia"}}, "ca": {"stringUnit": {"state": "translated", "value": "Fitxer truncat durant la transferència"}}}},
+    "Missing filename in Dataverse response" : {"localizations": {"fr": {"stringUnit": {"state": "translated", "value": "Nom de fichier absent de la réponse Dataverse"}}, "es": {"stringUnit": {"state": "translated", "value": "Falta el nombre de archivo en la respuesta de Dataverse"}}, "ca": {"stringUnit": {"state": "translated", "value": "Falta el nom del fitxer a la resposta de Dataverse"}}}}},
   "version" : "1.1"
 }

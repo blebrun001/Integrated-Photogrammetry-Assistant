@@ -7,6 +7,7 @@ struct UploadItem: Identifiable, Hashable, Codable {
     var id: String { path }
     let path: String
     let bookmark: Data?
+    var modelRoot: String?
 
     func hash(into hasher: inout Hasher) {
         // Normalize the path to avoid treating the same file with different casing as distinct entries.

@@ -31,7 +31,7 @@ final class UploadState: ObservableObject {
     func matches(_ session: DVSession, settings: any SettingsProviding) -> Bool {
         guard session.server.absoluteString == settings.server, session.pid == settings.persistentId,
               !settings.apiKey.isEmpty else { return false }
-        return session.status != .analyzed || (session.sources == items && session.verify == settings.useChecksumForDuplicates
+        return session.status != .analyzed || (session.sources == items && session.sources.map(\.modelRoot) == items.map(\.modelRoot) && session.verify == settings.useChecksumForDuplicates
             && analysisPattern == settings.excludeRegex)
     }
 
@@ -70,14 +70,14 @@ final class UploadState: ObservableObject {
                         self.current = label
                     })
                     plan = result
-                    log.append(result.status.rawValue + " · " + result.summary)
+                    log.append(result.status.localized + " · " + result.summary)
                 } else {
                     let result = try await coordinator.analyze(sources)
                     try Task.checkCancellation()
                     plan = result
                 }
             } catch {
-                message = Task.isCancelled ? "Cancelled" : error.localizedDescription
+                message = Task.isCancelled ? NSLocalizedString("Cancelled", comment: "Transfer cancelled") : error.localizedDescription
                 if session != nil { plan = nil }
             }
             if session != nil { await reload() }

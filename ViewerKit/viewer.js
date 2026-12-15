@@ -376,14 +376,13 @@ const warnings = {
     usdz:'USDZ uses metres. Materials are converted to USD Preview Surface. Unsupported shader properties may change.'
 };
 window.ipaExport = async (ext) => {
-    if (busy || loading || !model || !Object.hasOwn(warnings, ext)) return;
+    if (busy || loading || !model || !Object.hasOwn(warnings, ext)) throw Error(t('Export unavailable.'));
     busy = true; el('panel').inert = true;
     try {
         const text = t(warnings[ext]) + (calibrated ? '' : ' '+t('Scale unverified. Check the units before using this file for measurements.'));
         const choice = await bridge({action:'confirm',ext,text});
-        if (!choice) return;
+        if (!choice) { status(''); return; }
         status('Exporting…');
-        await new Promise(resolve=>setTimeout(resolve,16));
         const {data, assets} = await restoreDisplay(()=>exportModel(model,ext));
         const base64 = await new Promise((resolve,reject)=>{
             const reader = new FileReader(); reader.onload = ()=>resolve(reader.result.split(',')[1]);

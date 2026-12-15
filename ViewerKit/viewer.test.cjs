@@ -193,7 +193,17 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
             const img = new Image(); img.src = 'data:image/png;base64,'+base64; await img.decode();
             const canvas = document.createElement('canvas'); canvas.width = img.width; canvas.height = img.height;
             const ctx = canvas.getContext('2d'); ctx.drawImage(img,0,0);
-            const row = ctx.getImageData(32, img.height === 3600 ? 2367 : 1167,300,1).data;
+            if (img.height === 3600) {
+                for (const [x,y] of [[1,0],[0,1],[1,1],[2,1],[3,1],[1,2]]) {
+                    if (ctx.getImageData(x*1200+32,y*1200+1167,1,1).data[3]) return -1;
+                    if (!ctx.getImageData(x*1200+48,y*1200+47,300,28).data.some(v=>v)) return -2;
+                }
+                const row = ctx.getImageData(4200,3535,536,1).data;
+                let width = 0;
+                while (width < 536 && row[(535-width)*4+3]>0) width++;
+                return width/2;
+            }
+            const row = ctx.getImageData(32,1167,300,1).data;
             let width = 0;
             while (width < 300 && row[width*4+3]>0 && row[width*4]<128) width++;
             return width;
