@@ -9,6 +9,13 @@ struct ViewerTabView: View {
 
     var body: some View {
         surface
+            .overlay {
+                if targeted && model.source != nil {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
             .dropDestination(for: URL.self) { urls, _ in
                 model.acceptDrop(urls)

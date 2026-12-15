@@ -10,7 +10,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section(header: Text(NSLocalizedString("General", comment: "Settings section title"))) {
-                TextField(NSLocalizedString("Default API token:", comment: "Settings field label for API token"), text: $settings.dataverseToken)
+                SecureField(NSLocalizedString("Default API token:", comment: "Settings field label for API token"), text: $settings.dataverseToken)
                 TextField(NSLocalizedString("Default Dataverse address:", comment: "Settings field label for Dataverse address"), text: $settings.dataverseAddress)
                 Toggle(NSLocalizedString("Activate sounds", comment: "Toggle to enable sound effects"), isOn: $settings.enableSound)
             }

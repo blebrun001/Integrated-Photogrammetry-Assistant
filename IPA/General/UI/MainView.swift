@@ -169,7 +169,7 @@ struct MainView: View {
                             if entry == .markers { toolHeading("Before capture") }
                             if entry == .rename { toolHeading("File preparation") }
                             if entry == .bone { toolHeading("Zoo") }
-                            if entry == .upload { toolHeading("Publication") }
+                            if entry == .readme { toolHeading("Publication") }
                             Button { navigation.openTool(entry) } label: {
                                 Label(LocalizedStringKey(entry.rawValue), systemImage: entry.symbol)
                                     .lineLimit(2)

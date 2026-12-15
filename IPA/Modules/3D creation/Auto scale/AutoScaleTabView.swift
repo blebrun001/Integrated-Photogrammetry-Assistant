@@ -93,7 +93,7 @@ struct AutoScaleTabView: View {
         }
         .alert("Apply scale factor?", isPresented: $confirmScale) {
             Button("Cancel", role: .cancel) {}
-            Button("Apply", role: replace ? .destructive : nil) { viewModel.scale(overwrite: replace) }
+            Button(replace ? "Replace original" : "Create copy", role: replace ? .destructive : nil) { viewModel.scale(overwrite: replace) }
         } message: {
             Text("Factor × \(viewModel.factorDescription)")
             Text(viewModel.selectedMarkerSummary)

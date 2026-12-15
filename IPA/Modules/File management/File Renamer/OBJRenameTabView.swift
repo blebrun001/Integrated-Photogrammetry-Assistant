@@ -5,6 +5,7 @@ import SwiftUI
 
 struct OBJRenameTabView: View {
     @EnvironmentObject var viewModel: OBJRenamerViewModel
+    @State private var confirmRename = false
 
     var body: some View {
         VStack(spacing: 15) {
@@ -14,7 +15,7 @@ struct OBJRenameTabView: View {
                     viewModel.folder = selectFolder()
                 }
                 if let url = viewModel.folder {
-                    Text(url.lastPathComponent)
+                    Text(url.path).textSelection(.enabled)
                         .foregroundColor(.secondary)
                 }
             }
@@ -35,7 +36,8 @@ struct OBJRenameTabView: View {
 
             HStack {
                 Button("Preview") { viewModel.preview() }
-                Button("Rename") { viewModel.rename() }
+                Button("Rename…") { viewModel.preview(); confirmRename = true }
+                    .disabled(viewModel.folder == nil || viewModel.oldName.isEmpty || viewModel.newName.isEmpty)
             }
             Text("A backup of the original folder is kept next to the renamed folder.")
                 .foregroundColor(.secondary)
@@ -52,6 +54,12 @@ struct OBJRenameTabView: View {
             Spacer()
         }
         .padding()
+        .alert("Rename files and folders?", isPresented: $confirmRename) {
+            Button("Cancel", role: .cancel) {}
+            Button("Rename", role: .destructive) { viewModel.rename() }
+        } message: {
+            Text("Review the preview. Files and folders will be renamed and OBJ and MTL contents may be changed. A backup will be created.")
+        }
     }
 
     // Opens a folder selection dialog
