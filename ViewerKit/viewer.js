@@ -30,6 +30,16 @@ function render() {
         dot.scale.setScalar(radius);
     }
     renderer.render(scene,camera);
+    const segment = el('segment');
+    segment.toggleAttribute('hidden', dots.length !== 2);
+    if (dots.length === 2) {
+        dots.forEach((dot,i)=>{
+            const point = dot.position.clone().project(camera);
+            if (Math.abs(point.z)>1) segment.setAttribute('hidden','');
+            segment.firstElementChild.setAttribute('x'+(i+1), (point.x+1)*canvas.clientWidth/2);
+            segment.firstElementChild.setAttribute('y'+(i+1), (1-point.y)*canvas.clientHeight/2);
+        });
+    }
 }
 orbit.addEventListener('change',render);
 const fill = new T.HemisphereLight(0xffffff,0xaaaab0,2.4);
@@ -40,18 +50,28 @@ const wire = new T.MeshBasicMaterial({wireframe:true,color:0xbcc6d0});
 const solid = new T.MeshStandardMaterial({color:0xb3afa7,side:T.DoubleSide});
 const overlay = new T.MeshBasicMaterial({wireframe:true,color:0x222222,transparent:true,opacity:0.45,depthWrite:false});
 let model, loadID = 0, calibrated = '', references = [], picks = [], saved = [], drag;
-let manualMode = false;
+let editing = null, busy = false, loading = false;
+let revision = 0, persisted = 0, serial = 0, redo = [];
+let dragFrame = 0;
+const number = n => n.toLocaleString(undefined,{maximumSignificantDigits:6});
 let materials = new Map(), lines = [];
 const dotMaterial = new T.MeshBasicMaterial({color:0xffa900,depthTest:false,depthWrite:false});
 
-function frame() {
+function updateDimensions() {
     const box = new T.Box3().setFromObject(model,true);
+    const size = box.getSize(new T.Vector3());
+    el('extents').hidden = !calibrated;
+    el('extents').textContent = calibrated ? 'X · Y · Z   '+size.toArray().map(number).join(' × ')+' cm' : '';
+    return box;
+}
+function frame() {
+    const box = updateDimensions();
     const size = Math.max(box.getSize(new T.Vector3()).length(),0.000001);
     const center = box.getCenter(new T.Vector3());
     if (!Number.isFinite(size) || box.isEmpty()) throw Error('The model contains no visible geometry.');
     orbit.target.copy(center);
     camera.near = size/10000; camera.far = size*1000;
-    camera.position.copy(center).addScaledVector(new T.Vector3(1,0.7,1).normalize(),size*1.65);
+    camera.position.copy(center).addScaledVector(new T.Vector3(1,0.7,1).normalize(),size*1.65/Math.min(1,camera.aspect));
     camera.updateProjectionMatrix(); orbit.update();
 }
 function style(mode) {
@@ -65,7 +85,13 @@ function style(mode) {
         }
     }
 }
+function placePoint(point) {
+    picks.push(point.clone());
+    const dot = new T.Mesh(new T.SphereGeometry(1,16,12),dotMaterial);
+    dot.position.copy(point); dot.renderOrder = 1000; scene.add(dot); dots.push(dot);
+}
 function clearPicks() {
+    editing = null;
     picks = [];
     for (const dot of dots) { dot.removeFromParent(); dot.geometry.dispose(); }
     dots = [];
@@ -75,17 +101,48 @@ function sync() {
     render();
     el('calibration').textContent = calibrated ? t('Calibrated')+' · '+t(calibrated) : t('Uncalibrated');
     el('bar').disabled = !calibrated;
-    el('reference').hidden = true;
+    el('calibration').classList.toggle('active', !!calibrated);
+    const mode = el('tool').value;
+    el('reference').hidden = mode !== 'Calibrate';
+    el('rotation').hidden = mode !== 'Rotate model';
+    el('measurement').hidden = !['Calibrate','Measure distance'].includes(mode);
+    el('back').disabled = !picks.length;
+    canvas.style.cursor = el('measurement').hidden ? 'grab' : 'crosshair';
+    el('reading').textContent = picks.length === 2 && calibrated
+        ? number(picks[0].distanceTo(picks[1]))+' cm'
+        : picks.length+' / 2' + (picks.length===2 ? ' · '+t('Uncalibrated') : '');
+    for (const button of document.querySelectorAll('#modes button'))
+        button.setAttribute('aria-pressed', String(button.dataset.mode === el('tool').value));
     orbit.enabled = el('tool').value === 'Orbit camera';
     el('count').textContent = references.length+' '+t('reference(s)');
     el('apply').disabled = !references.length;
+    el('add').textContent = t(editing ? 'Update reference' : 'Add reference');
     el('add').disabled = picks.length !== 2;
     el('undo').disabled = !saved.length;
+    el('redo').disabled = !redo.length;
     for (const axis of ['x','y','z']) el(axis).value = +(model.rotation[axis]*180/Math.PI).toFixed(3);
-    bridge({action:'manualScaleState', picks:picks.length, references:references.length, calibrated:calibrated}).catch(()=>{});
+
 }
-function snapshot() {
-    saved.push({rotation:model.rotation.clone(),scale:model.scale.clone(),calibrated});
+function captureState(includeReferences) {
+    return {rotation:model.rotation.clone(),scale:model.scale.clone(),calibrated,revision,
+        references:includeReferences ? references.map(ref=>({...ref})) : null};
+}
+function snapshot(includeReferences=false) {
+    saved.push(captureState(includeReferences));
+    if (saved.length>100) saved.shift();
+    revision = ++serial;
+    redo = [];
+}
+function restoreState(from,to) {
+    if (!from.length || busy || loading || drag) return;
+    const state = from.pop();
+    to.push(captureState(state.references !== null));
+    model.rotation.copy(state.rotation); model.scale.copy(state.scale);
+    calibrated = state.calibrated;
+    revision = state.revision;
+    if (state.references) { references = state.references; listReferences(); }
+    el('length').value = '';
+    status(''); clearPicks(); frame(); sync();
 }
 function restoreDisplay(action) {
     style('Texture');
@@ -104,32 +161,77 @@ for (const axis of ['x','y','z']) {
 }
 for (const ext of ['obj','glb','gltf','ply','stl','usdz','3mf']) el('format').add(new Option(ext.toUpperCase(),ext));
 el('display').onchange = () => { style(el('display').value); render(); };
+el('fit').onclick = () => { if (model) frame(); };
+el('back').onclick = () => {
+    if (!picks.length) return;
+    picks.pop();
+    const dot = dots.pop();
+    dot.removeFromParent(); dot.geometry.dispose();
+    status(''); sync();
+};
+function meanFactor() {
+    return references.reduce((sum,ref)=>sum+ref.factor/references.length,0);
+}
+function listReferences() {
+    el('mean').textContent = references.length > 1 ? t('Mean factor')+' ×'+number(meanFactor()) : '';
+    const mean = meanFactor();
+    const deviation = references.reduce((max,r)=>Math.max(max,Math.abs(r.factor/mean-1)),0);
+    el('spread').textContent = references.length > 1
+        ? t('Max. deviation from mean')+' '+deviation.toLocaleString(undefined,{style:'percent',maximumFractionDigits:2}) : '';
+    el('refs').replaceChildren(...references.map(({cm,factor,points},i)=>{
+        const row = document.createElement('li');
+        const show = document.createElement('button');
+        show.textContent = number(cm)+' cm · ×'+number(factor);
+        show.title = t('Show reference');
+        show.onclick = () => {
+            clearPicks();
+            for (const point of points) placePoint(model.localToWorld(point.clone()));
+            editing = references[i];
+            el('length').value = cm;
+            sync();
+        };
+        const remove = document.createElement('button');
+        remove.textContent = '×';
+        remove.setAttribute('aria-label',t('Remove reference')+' '+(i+1));
+        remove.onclick = () => {
+            if (editing === references[i]) { clearPicks(); el('length').value = ''; }
+            redo = []; references.splice(i,1); listReferences(); sync();
+        };
+        row.append(show,remove);
+        return row;
+    }));
+}
 el('tool').onchange = () => {
-    if (!manualMode) clearPicks();
+    if (el('tool').value === 'Rotate model') clearPicks();
     sync();
     el('hint').textContent = t({'Measure distance':'Click two surface points.',Calibrate:'Click two points, then add their known distance.', 'Rotate model':'Drag to rotate the model.'}[el('tool').value] || '');
 };
+for (const button of document.querySelectorAll('#modes button')) button.onclick = () => {
+    el('tool').value = button.dataset.mode;
+    el('tool').onchange();
+};
 el('doc').onchange = () => el('sliceLabel').hidden = el('doc').value !== 'Cross section';
-window.ipaManualMode = enabled => {
-    manualMode = enabled;
-    if (!model) return;
-    el('tool').value = enabled ? 'Calibrate' : 'Orbit camera';
-    el('tool').onchange();
+el('length').onkeydown = event => {
+    if (event.key === 'Enter') el('add').click();
 };
-window.ipaManualPicking = picking => {
-    if (!model || !manualMode) return;
-    el('tool').value = picking ? 'Calibrate' : 'Orbit camera';
-    el('tool').onchange();
-};
-window.ipaManualAdd = cm => { el('length').value = cm; el('add').onclick(); };
-window.ipaManualApply = () => el('apply').onclick();
-window.ipaOpen = async (url, automatic, manual = manualMode) => {
-    manualMode = manual;
+window.ipaOpen = async (url, automatic) => {
+    if (busy) return t('Export in progress.');
+    if (el('proof').open) el('proof').close();
+    if ((revision !== persisted || references.length) && !await bridge({action:'confirm',text:t('Discard unsaved edits and references?')})) return false;
     const token = ++loadID;
-    status('Loading model…'); el('panel').hidden = true;
+    loading = true;
+    status('Loading model…'); el('panel').inert = true;
     try {
         const loaded = await loadModel(url);
-        if (token !== loadID) return;
+        if (token !== loadID) return false;
+        const candidate = new T.Group();
+        candidate.add(loaded.root);
+        const next = new Map();
+        candidate.traverse(mesh=>{ if (mesh.isMesh) next.set(mesh,mesh.material); });
+        if (!next.size) throw Error(t('No mesh found in the model.'));
+        const bounds = new T.Box3().setFromObject(candidate,true);
+        if (bounds.isEmpty() || !Number.isFinite(bounds.getSize(new T.Vector3()).length()))
+            throw Error(t('The model contains no visible geometry.'));
         style('Texture');
         if (model) {
             model.removeFromParent();
@@ -141,61 +243,100 @@ window.ipaOpen = async (url, automatic, manual = manualMode) => {
                 }
             });
         }
-        model = new T.Group(); model.add(loaded.root);
-        materials = new Map();
-        model.traverse(mesh=>{ if (mesh.isMesh) materials.set(mesh,mesh.material); });
-        if (!materials.size) throw Error('No mesh found in the model.');
-        scene.add(model); frame();
-        clearPicks(); references = []; saved = []; calibrated = automatic ? 'Auto Scale' : '';
-        el('tool').value = manualMode ? 'Calibrate' : 'Orbit camera'; el('tool').onchange();
+        model = candidate;
+        materials = next;
+        persisted = revision = serial = 0; redo = []; drag = null;
+        el('length').value = '';
+        el('panel').hidden = false; el('fit').hidden = false;
+        resize();
+        scene.add(model);
+        clearPicks(); references = []; listReferences(); saved = []; calibrated = automatic ? 'Auto Scale' : ''; frame();
+        el('tool').value = 'Orbit camera'; el('tool').onchange();
         el('format').value = new URL(url).pathname.split('.').pop().toLowerCase();
         style(el('display').value); el('panel').hidden = false; render();
         status(loaded.missing.length ? 'Missing model resources: '+loaded.missing.join(', ') : 'Model loaded.');
-    } catch (error) { if (token === loadID) status(error.message); }
+        return true;
+    } catch (error) {
+        if (token === loadID) status(error.message);
+        return error.message;
+    } finally {
+        if (token === loadID) { loading = false; el('panel').inert = false; }
+    }
 };
 canvas.addEventListener('pointerdown', e=>{
-    if (!model || el('tool').value === 'Orbit camera') return;
+    if (loading || busy || e.button !== 0 || !model || el('tool').value === 'Orbit camera') return;
     if (el('tool').value === 'Rotate model') {
-        snapshot(); drag = [e.clientX,e.clientY]; canvas.setPointerCapture(e.pointerId); return;
+        drag = {x:e.clientX,y:e.clientY,moved:false}; canvas.setPointerCapture(e.pointerId); return;
     }
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
     const hit = ray.intersectObjects([...materials.keys()],false)[0];
-    if (!hit) return;
+    if (!hit) return status('Click on the model surface.');
+    status('');
     if (picks.length === 2) clearPicks();
-    picks.push(hit.point.clone());
-    const dot = new T.Mesh(new T.SphereGeometry(1,16,12),dotMaterial);
-    dot.position.copy(hit.point); dot.renderOrder = 1000; scene.add(dot); dots.push(dot);
-    if (picks.length === 2) {
-        const d = picks[0].distanceTo(picks[1]);
-        status(calibrated ? d.toLocaleString(undefined,{maximumSignificantDigits:6})+' cm' : 'Two points selected · calibration required for cm.');
+    placePoint(hit.point);
+    if (picks.length === 2 && el('tool').value === 'Calibrate') {
+        el('length').focus(); el('length').select();
     }
     sync();
 });
 canvas.addEventListener('pointermove', e=>{
-    if (!drag) return;
-    model.rotateOnWorldAxis(new T.Vector3(0,1,0),(e.clientX-drag[0])/120);
-    model.rotateOnWorldAxis(new T.Vector3(1,0,0),(e.clientY-drag[1])/120);
-    drag = [e.clientX,e.clientY]; sync();
+    if (!drag || busy || loading) return;
+    const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+    if (!dx && !dy) return;
+    if (!drag.moved) { snapshot(); drag.moved = true; el('extents').hidden = true; }
+    model.rotateOnWorldAxis(new T.Vector3(0,1,0),dx/120);
+    model.rotateOnWorldAxis(new T.Vector3(1,0,0),dy/120);
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!dragFrame) dragFrame = requestAnimationFrame(()=>{ dragFrame = 0; sync(); });
 });
-canvas.addEventListener('lostpointercapture',()=>drag=null);
+canvas.addEventListener('lostpointercapture',()=>{
+    if (drag?.moved) { updateDimensions(); sync(); }
+    drag = null;
+});
+// Centre zoom remains available while picking, without changing the active tool.
+canvas.addEventListener('wheel', e=>{
+    if (!model || orbit.enabled || loading || busy || drag) return;
+    e.preventDefault();
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
+    const offset = camera.position.clone().sub(orbit.target);
+    const distance = T.MathUtils.clamp(offset.length()*Math.exp(T.MathUtils.clamp(delta*0.0015,-1,1)),camera.near*8,camera.far/4);
+    camera.position.copy(orbit.target).add(offset.setLength(distance));
+    orbit.update(); render();
+},{passive:false});
 el('add').onclick = () => {
     if (picks.length !== 2) return;
-    const cm = el('length').valueAsNumber, measured = picks[0].distanceTo(picks[1]);
-    if (!(cm>0 && measured>0)) return status('Enter a positive distance and choose distinct points.');
-    references.push(cm/measured); clearPicks(); sync();
+    const raw = el('length').value.trim().replace(',','.');
+    const cm = /^(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(raw) ? Number(raw) : NaN;
+    const measured = picks[0].distanceTo(picks[1]);
+    if (!(cm>0 && measured>0 && Number.isFinite(cm/measured))) return status('Enter a positive distance and choose distinct points.');
+    const reference = {cm,factor:cm/measured,points:picks.map(p=>model.worldToLocal(p.clone()))};
+    redo = [];
+    if (editing) Object.assign(editing,reference);
+    else references.push(reference);
+    el('length').value = ''; status(''); clearPicks(); listReferences(); sync();
 };
 el('apply').onclick = async () => {
     if (!references.length) return;
     if (calibrated === 'Auto Scale' && !await bridge({action:'confirm',text:t('Replace automatic calibration with these manual references?')})) return;
-    snapshot();
-    model.scale.multiplyScalar(references.reduce((a,b)=>a+b,0)/references.length);
-    references = []; calibrated = 'Manual'; clearPicks(); sync(); frame(); status('Manual calibration applied.');
+    const next = model.scale.x * meanFactor();
+    if (!(next>0 && Number.isFinite(next) && Number.isFinite(next/model.scale.x)))
+        return status('Enter a positive distance and choose distinct points.');
+    snapshot(true);
+    model.scale.setScalar(next);
+    references = []; listReferences(); calibrated = 'Manual'; clearPicks(); sync(); frame(); status('Manual calibration applied.');
 };
-el('undo').onclick = () => {
-    const last = saved.pop(); model.rotation.copy(last.rotation); model.scale.copy(last.scale);
-    calibrated = last.calibrated; references=[]; clearPicks(); sync(); frame();
-};
+el('undo').onclick = () => restoreState(saved,redo);
+el('redo').onclick = () => restoreState(redo,saved);
+document.addEventListener('keydown', event=>{
+    if (!model || loading || busy || el('proof').open || event.target.matches('input,select,textarea')) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        el(event.shiftKey?'redo':'undo').click();
+    } else if (event.key === 'Escape' && picks.length) {
+        clearPicks(); status(''); sync();
+    }
+});
 const warnings = {
     obj:'OBJ stores unitless coordinates. IPA writes centimetres, MTL and available diffuse, alpha and normal maps. PBR properties and hierarchy may change.',
     ply:'PLY stores numeric coordinates in centimetres. Image textures, material assignments and hierarchy will be lost.',
@@ -206,27 +347,61 @@ const warnings = {
     usdz:'USDZ uses metres. Materials are converted to USD Preview Surface. Unsupported shader properties may change.'
 };
 el('save').onclick = async () => {
+    if (busy || loading || !model) return;
     const ext = el('format').value;
-    if (!await bridge({action:'confirm',text:t(warnings[ext])+' '+t('Choose the original filename to replace it, or a new filename to keep both.')})) return;
+    busy = true; el('panel').inert = true;
     try {
+        const text = t(warnings[ext]) + (calibrated ? '' : ' '+t('Scale unverified. Check the units before using this file for measurements.'));
+        const choice = await bridge({action:'confirm',ext,text});
+        if (!choice) return;
+        status('Exporting…');
+        await new Promise(resolve=>setTimeout(resolve,16));
         const {data, assets} = await restoreDisplay(()=>exportModel(model,ext));
         const base64 = await new Promise((resolve,reject)=>{
             const reader = new FileReader(); reader.onload = ()=>resolve(reader.result.split(',')[1]);
             reader.onerror = reject; reader.readAsDataURL(new Blob([data]));
         });
-        if (await bridge({action:'save',ext,data:base64,assets:assets||{}})) status('Model saved.');
+        if (await bridge({action:'save',ext,replace:choice==='replace',data:base64,assets:assets||{}})) { persisted = revision; status('Model saved.'); } else status('');
     } catch (error) { status(String(error)); }
+    finally { busy = false; el('panel').inert = false; }
 };
-el('illustrate').onclick = async () => {
+async function savePNG(data) {
+    if (await bridge({action:'save',ext:'png',data})) status('Illustration saved.');
+}
+async function documentImage(preview) {
+    if (busy || loading || !model) return;
+    busy = true; el('panel').inert = true;
     try {
-        const data = await restoreDisplay(()=>illustrate(model,el('doc').value,el('direction').value,+el('slice').value/100,calibrated && el('bar').checked));
-        if (await bridge({action:'save',ext:'png',data})) status('Illustration saved.');
+        const data = await restoreDisplay(()=>illustrate(model,el('doc').value,el('direction').value,
+            +el('slice').value/100,calibrated && el('bar').checked,+el('resolution').value));
+        if (!data) throw Error(t('Export PNG…'));
+        if (preview) {
+            const img = el('proofImage');
+            img.alt = t(el('doc').value);
+            img.src = 'data:image/png;base64,'+data;
+            await img.decode();
+            el('dimensions').textContent = img.naturalWidth+' × '+img.naturalHeight+' px';
+            el('proof').showModal();
+        } else await savePNG(data);
     } catch (error) { status(String(error)); }
+    finally { busy = false; el('panel').inert = false; }
+}
+el('preview').onclick = () => documentImage(true);
+el('illustrate').onclick = () => documentImage(false);
+el('closeProof').onclick = () => el('proof').close();
+el('proof').onclose = () => el('proofImage').removeAttribute('src');
+el('saveProof').onclick = async () => {
+    if (busy) return;
+    busy = true;
+    try { await savePNG(el('proofImage').src.split(',')[1]); }
+    catch (error) { status(String(error)); }
+    finally { busy = false; el('proof').close(); }
 };
-new ResizeObserver(()=>{
+function resize() {
     const {width,height} = canvas.getBoundingClientRect();
     if (!width || !height) return;
     renderer.setSize(width,height,false); camera.aspect = width/height; camera.updateProjectionMatrix(); render();
-}).observe(canvas);
+}
+new ResizeObserver(resize).observe(canvas);
 
 bridge({action:'ready'});

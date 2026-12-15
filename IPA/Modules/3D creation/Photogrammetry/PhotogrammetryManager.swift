@@ -97,7 +97,7 @@ public class PhotogrammetryManager: ObservableObject {
                     if exportFormat == "OBJ" {
                         let objFolder = outputURL
                         print("Suppression activée, tentative de suppression dans : \(objFolder.path)")
-                        deleteFiles(in: objFolder)
+                        try deleteFiles(in: objFolder)
                     }
                     if exportFormat == "OBJ" {
                         let objFolder = outputURL
@@ -119,7 +119,7 @@ public class PhotogrammetryManager: ObservableObject {
                                 do {
                                     try self.compressImages(in: objFolder, quality: compressionQuality)
                                 } catch {
-                                    print("Compression image error: \(error.localizedDescription)")
+                                    onEvent("Texture compression: \(error.localizedDescription)")
                                 }
                             }
                             try FileManager.default.moveItem(at: outputURL, to: destination)
@@ -149,7 +149,7 @@ public class PhotogrammetryManager: ObservableObject {
                     return
                 case .requestError(_, let error):
                     print("Error: \(error.localizedDescription)")
-                    onError(error.localizedDescription)
+                    onError(String(localized: "Reconstruction failed. Check image overlap and the technical log.") + "\n" + error.localizedDescription)
                     return
                 case .processingCancelled:
                     onError("Reconstruction cancelled.")
@@ -312,81 +312,71 @@ public class PhotogrammetryManager: ObservableObject {
         return nil
     }
 
-    // Builds a model export request with specified mask mode
-    // Compresses texture images in the export folder.
+    // Rewrite material paths before removing any map. All edits are in staging.
+    static func updateMaterials(in folder: URL, renamed: [String: String], removed: Set<String>) throws {
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            where file.pathExtension.lowercased() == "mtl" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let lines = text.components(separatedBy: "\n").compactMap { raw -> String? in
+                let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                let key = line.prefix { !$0.isWhitespace }.lowercased()
+                guard key.hasPrefix("map_") || ["bump","disp","norm","decal","refl"].contains(key) else { return raw }
+                func matches(_ name: String) -> Bool {
+                    line.hasSuffix(" " + name) || line.hasSuffix("\t" + name) || line.hasSuffix("/" + name)
+                }
+                if removed.contains(where: matches) { return nil }
+                if let original = renamed.keys.first(where: matches), let replacement = renamed[original] {
+                    return String(line.dropLast(original.count)) + replacement
+                }
+                return raw
+            }
+            try lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        }
+    }
+
     private func compressImages(in folder: URL, quality: CGFloat) throws {
-        let fileManager = FileManager.default
-        let imageExtensions: Set<String> = ["png", "tif", "tiff", "bmp", "jpeg", "jpg"]
-        let files = try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let fm = FileManager.default
+        let files = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         var mapping: [String: String] = [:]
-        
-        for file in files {
-            let ext = file.pathExtension.lowercased()
-            if imageExtensions.contains(ext) {
-                guard let image = NSImage(contentsOf: file) else {
-                    print("Can't load photo: \(file.path)")
-                    continue
+        for file in files where ["png","tif","tiff","bmp","jpeg","jpg"].contains(file.pathExtension.lowercased()) {
+            try autoreleasepool {
+                guard let image = NSBitmapImageRep(data: try Data(contentsOf: file, options: .mappedIfSafe)),
+                      let data = image.representation(using: .jpeg, properties: [.compressionFactor: quality]) else {
+                    throw CocoaError(.fileReadCorruptFile)
                 }
-                guard let tiffData = image.tiffRepresentation,
-                      let bitmap = NSBitmapImageRep(data: tiffData),
-                      let jpegData = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality]) else {
-                    print("Compression failed: \(file.path)")
-                    continue
-                }
-                if ext == "jpg" || ext == "jpeg" {
-                    try jpegData.write(to: file, options: .atomic)
+                if ["jpg","jpeg"].contains(file.pathExtension.lowercased()) {
+                    try data.write(to: file, options: .atomic)
                 } else {
-                    let newFile = file.deletingPathExtension().appendingPathExtension("jpg")
-                    if fileManager.fileExists(atPath: newFile.path) {
-                        try fileManager.removeItem(at: newFile)
-                    }
-                    try jpegData.write(to: newFile, options: .atomic)
-                    try fileManager.removeItem(at: file)
-                    mapping[file.lastPathComponent] = newFile.lastPathComponent
+                    let jpg = file.deletingPathExtension().appendingPathExtension("jpg")
+                    try data.write(to: jpg, options: .withoutOverwriting)
+                    mapping[file.lastPathComponent] = jpg.lastPathComponent
                 }
             }
         }
-        
-        // Update MTL file with new texture names
-        if let mtlFile = files.first(where: { $0.pathExtension.lowercased() == "mtl" }) {
-            var mtlContent = try String(contentsOf: mtlFile, encoding: .utf8)
-            for (oldName, newName) in mapping {
-                mtlContent = mtlContent.replacingOccurrences(of: oldName, with: newName)
-            }
-            try mtlContent.write(to: mtlFile, atomically: true, encoding: .utf8)
-        }
+        try Self.updateMaterials(in: folder, renamed: mapping, removed: [])
+        for name in mapping.keys { try fm.removeItem(at: folder.appendingPathComponent(name)) }
     }
-    
-    // Deletes unnecessary files after export, based on user settings
-    private func deleteFiles(in folder: URL) {
-        let fileManager = FileManager.default
-        guard let files = try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
-            print("Erreur : impossible de lire le contenu de \(folder.path)")
-            return
-        }
 
-        for file in files {
-            let name = file.lastPathComponent.lowercased()
+    private func deleteFiles(in folder: URL) throws {
+        let fm = FileManager.default
+        let files = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let discarded = files.filter { file in
             let ext = file.pathExtension.lowercased()
-
-            if ext == "usda", shouldDeleteUSDAFiles {
-                print("Suppression .usda : \(name)")
-                try? fileManager.removeItem(at: file)
-            } else if (name.contains("ao0") || name.contains("ambiant-occlusion")), shouldDeleteAO {
-                print("Suppression Ambient Occlusion : \(name)")
-                try? fileManager.removeItem(at: file)
-            } else if (name.contains("disp0") || name.contains("displacement")), shouldDeleteDisplacement {
-                print("Suppression Displacement : \(name)")
-                try? fileManager.removeItem(at: file)
-            } else if (name.contains("norm0") || name.contains("_normal")), shouldDeleteNormal {
-                print("Suppression Normal Map : \(name)")
-                try? fileManager.removeItem(at: file)
-            } else if (name.contains("roughness0") || name.contains("roughness")), shouldDeleteRoughness {
-                print("Suppression Roughness Map : \(name)")
-                try? fileManager.removeItem(at: file)
+            if ext == "usda" { return shouldDeleteUSDAFiles }
+            guard ["png","jpg","jpeg","exr","tif","tiff","bmp"].contains(ext) else { return false }
+            switch textureType(for: file.lastPathComponent.lowercased()) {
+            case "ambiant-occlusion": return shouldDeleteAO
+            case "displacement": return shouldDeleteDisplacement
+            case "normal": return shouldDeleteNormal
+            case "roughness": return shouldDeleteRoughness
+            default: return false
             }
         }
+        guard !discarded.isEmpty else { return }
+        try Self.updateMaterials(in: folder, renamed: [:], removed: Set(discarded.map(\.lastPathComponent)))
+        for file in discarded { try fm.removeItem(at: file) }
     }
+
 }
 
 private extension FileManager {

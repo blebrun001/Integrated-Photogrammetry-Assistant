@@ -26,6 +26,7 @@ enum AutoScaleError: LocalizedError {
     case textureLoadingFailed
     case ocrFailed
     case noRegionMatches
+    case ambiguousUV
     case noVerticesInRegion
     case invalidUncalibratedDistance
     case invalidRealWorldValue
@@ -42,6 +43,8 @@ enum AutoScaleError: LocalizedError {
             return NSLocalizedString("Micro QR detection failed on the texture.", comment: "Auto Scale error when barcode detection fails")
         case .noRegionMatches:
             return NSLocalizedString("No Micro QR markers detected with the current settings.", comment: "Auto Scale error when nothing detected")
+        case .ambiguousUV:
+            return String(localized: "The marker maps to several surfaces. Choose another marker or calibrate manually.")
         case .noVerticesInRegion:
             return NSLocalizedString("No mesh vertices overlap with the detected region.", comment: "Auto Scale error when mesh has no vertices in region")
         case .invalidRealWorldValue:

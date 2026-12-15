@@ -20,9 +20,10 @@ final class OBJMeshAnalyzer {
         guard width > 0, height > 0 else { throw AutoScaleError.noVerticesInRegion }
         if corners.count == 4 {
             let uv = corners.map { SIMD2<Double>($0.x / width, $0.y / height) }
-            let points = uv.compactMap { surfacePoint(at: $0, in: mesh) }
+            let points = try surfacePoints(at: uv, in: mesh)
             guard points.count == 4 else { throw AutoScaleError.noVerticesInRegion }
             let diagonal = ((points[0] - points[2]).length + (points[1] - points[3]).length) / 2
+            guard diagonal.isFinite, diagonal > 0 else { throw AutoScaleError.invalidUncalibratedDistance }
             return AutoScaleMeasurement(distance: diagonal, uv1: uv[0], uv2: uv[2])
         }
         let uMin = Double(boundingBox.minX) / width
@@ -54,26 +55,36 @@ final class OBJMeshAnalyzer {
     }
 
     // Locate each detected marker corner inside a UV triangle, even on a coarse mesh.
-    private func surfacePoint(at point: SIMD2<Double>, in mesh: OBJMesh) -> SIMD3<Double>? {
+    private func surfacePoints(at corners: [SIMD2<Double>], in mesh: OBJMesh) throws -> [SIMD3<Double>] {
         func cross(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { a.x * b.y - a.y * b.x }
-        for face in mesh.faces where face.vertexIndices.count >= 3 && face.vertexIndices.count == face.textureIndices.count {
+        var hits = [SIMD3<Double>?](repeating: nil, count: corners.count)
+        // Visit each triangle once. A shared edge is valid, but stacked UV islands can
+        // map one printed corner to different surfaces and give a plausible false scale.
+        for face in mesh.faces where face.vertexIndices.count >= 3 {
+            guard let first = face.textureIndices[0] else { continue }
+            let origin = mesh.texcoords[first]
+            let a = mesh.vertices[face.vertexIndices[0]]
             for i in 1..<(face.vertexIndices.count - 1) {
-                let indices = [0, i, i + 1]
-                let tex = indices.compactMap { face.textureIndices[$0] }
-                let vertices = indices.map { face.vertexIndices[$0] }
-                guard tex.count == 3, tex.allSatisfy(mesh.texcoords.indices.contains),
-                      vertices.allSatisfy(mesh.vertices.indices.contains) else { continue }
-                let origin = mesh.texcoords[tex[0]]
-                let u = mesh.texcoords[tex[1]] - origin, v = mesh.texcoords[tex[2]] - origin
+                guard let second = face.textureIndices[i], let third = face.textureIndices[i+1] else { continue }
+                let u = mesh.texcoords[second] - origin, v = mesh.texcoords[third] - origin
                 let determinant = cross(u,v)
                 guard abs(determinant) > 1e-15 else { continue }
-                let b = cross(point-origin,v) / determinant, c = cross(u,point-origin) / determinant
-                if b >= -1e-7, c >= -1e-7, b+c <= 1.0000001 {
-                    return mesh.vertices[vertices[0]]*(1-b-c) + mesh.vertices[vertices[1]]*b + mesh.vertices[vertices[2]]*c
+                for index in corners.indices {
+                    let delta = corners[index] - origin
+                    let b = cross(delta,v) / determinant, c = cross(u,delta) / determinant
+                    guard b >= -1e-9, c >= -1e-9, b+c <= 1.000000001 else { continue }
+                    let e1 = mesh.vertices[face.vertexIndices[i]] - a
+                    let e2 = mesh.vertices[face.vertexIndices[i+1]] - a
+                    let position = a + e1*b + e2*c
+                    if let previous = hits[index],
+                       (position-previous).length > max(e1.length,e2.length) * 1e-7 + 1e-12 {
+                        throw AutoScaleError.ambiguousUV
+                    }
+                    hits[index] = position
                 }
             }
         }
-        return nil
+        return hits.compactMap { $0 }
     }
 
     func parseMesh(at url: URL) throws -> OBJMesh {
@@ -82,39 +93,42 @@ final class OBJMeshAnalyzer {
         var texcoords: [SIMD2<Double>] = []
         var faces: [OBJFace] = []
 
-        let lines = content.split(whereSeparator: { $0.isNewline })
-        for rawLine in lines {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty else { continue }
-            if line.hasPrefix("v ") {
-                let components = line.split(separator: " ")
-                guard components.count >= 4,
-                      let x = Double(components[1]),
-                      let y = Double(components[2]),
-                      let z = Double(components[3]) else { continue }
-                vertices.append(SIMD3<Double>(x, y, z))
-            } else if line.hasPrefix("vt ") {
-                let components = line.split(separator: " ")
-                guard components.count >= 3,
-                      let u = Double(components[1]),
-                      let v = Double(components[2]) else { continue }
-                texcoords.append(SIMD2<Double>(u, v))
-            } else if line.hasPrefix("f ") {
-                let tokens = line.split(separator: " ").dropFirst()
+        func resolve(_ token: Substring, count: Int) throws -> Int {
+            guard let value = Int(token), value != 0 else { throw CocoaError(.fileReadCorruptFile) }
+            let index = value < 0 ? count + value : value - 1
+            guard index >= 0 && index < count else { throw CocoaError(.fileReadCorruptFile) }
+            return index
+        }
+        // Never skip an invalid vertex, which would shift all following face indices.
+        for rawLine in content.split(whereSeparator: \.isNewline) {
+            let line = rawLine.prefix { $0 != "#" }
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard let key = fields.first else { continue }
+            switch key {
+            case "v":
+                guard fields.count >= 4, let x = Double(fields[1]), let y = Double(fields[2]),
+                      let z = Double(fields[3]), x.isFinite, y.isFinite, z.isFinite else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                vertices.append(SIMD3(x,y,z))
+            case "vt":
+                guard fields.count >= 2, let u = Double(fields[1]),
+                      let v = fields.count >= 3 ? Double(fields[2]) : 0, u.isFinite, v.isFinite else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                texcoords.append(SIMD2(u,v))
+            case "f":
                 var vertexIndices: [Int] = []
                 var textureIndices: [Int?] = []
-                for token in tokens {
+                for token in fields.dropFirst() {
                     let parts = token.split(separator: "/", omittingEmptySubsequences: false)
-                    if let first = parts.first, let vIndex = Int(first) {
-                        vertexIndices.append(vIndex < 0 ? vertices.count + vIndex : vIndex - 1)
-                    }
-                    if parts.indices.contains(1), let tIndex = Int(parts[1]), tIndex != 0 {
-                        textureIndices.append(tIndex < 0 ? texcoords.count + tIndex : tIndex - 1)
-                    } else {
-                        textureIndices.append(nil)
-                    }
+                    guard let vertex = parts.first else { throw CocoaError(.fileReadCorruptFile) }
+                    vertexIndices.append(try resolve(vertex, count: vertices.count))
+                    let texture = parts.count > 1 && !parts[1].isEmpty ? try resolve(parts[1], count: texcoords.count) : nil
+                    textureIndices.append(texture)
                 }
                 faces.append(OBJFace(vertexIndices: vertexIndices, textureIndices: textureIndices))
+            default: continue
             }
         }
 
@@ -123,12 +137,13 @@ final class OBJMeshAnalyzer {
 
     private func collectCandidates(mesh: OBJMesh, uMin: Double, uMax: Double, vMin: Double, vMax: Double) -> [Candidate] {
         var candidates: [Candidate] = []
+        var seen = Set<Int>()
         for face in mesh.faces {
             for (vertexIndex, texIndex) in zip(face.vertexIndices, face.textureIndices) {
                 guard let texIndex else { continue }
                 guard mesh.vertices.indices.contains(vertexIndex), mesh.texcoords.indices.contains(texIndex) else { continue }
                 let uv = mesh.texcoords[texIndex]
-                if uv.x >= uMin && uv.x <= uMax && uv.y >= vMin && uv.y <= vMax {
+                if uv.x >= uMin && uv.x <= uMax && uv.y >= vMin && uv.y <= vMax, seen.insert(vertexIndex).inserted {
                     let vertex = mesh.vertices[vertexIndex]
                     candidates.append(Candidate(vertex: vertex, uv: uv))
                 }

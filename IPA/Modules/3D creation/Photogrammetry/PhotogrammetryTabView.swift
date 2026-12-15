@@ -93,40 +93,56 @@ struct PhotogrammetryTabView: View {
                 }
             }
             .formStyle(.grouped)
+            .disabled(viewModel.isProcessing)
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     Button("Start", systemImage: "play.fill") {
-                        if settings.enableSound { SoundPlayer.playSound(named: "start_capture") }
                         startCapture()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(viewModel.isProcessing)
+                    .disabled(viewModel.isProcessing || photos.imports > 0 || photos.isAnalyzing || photos.selected.isEmpty)
                     Button("Stop", systemImage: "stop.fill") {
                         if settings.enableSound { SoundPlayer.playSound(named: "stop_capture") }
                         photogrammetry.stopCapture()
                         viewModel.statusMessage = NSLocalizedString("Process stopped by user.", comment: "Stopped capture")
                     }
                     .disabled(!viewModel.isProcessing)
+                    if photos.isAnalyzing && !viewModel.isProcessing { Text(photos.status).foregroundStyle(.secondary) }
                     if viewModel.isProcessing {
                         ProgressView(value: viewModel.progress).frame(maxWidth: 180)
                         Text(viewModel.progress, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit()
                     }
                     Spacer()
-                    Text("\(photos.selected.count) / \(photos.photos.count) selected")
-                        .foregroundStyle(.secondary).monospacedDigit()
+                    if viewModel.isProcessing {
+                        Label(viewModel.inputCount.formatted(), systemImage: "photo.stack")
+                            .monospacedDigit()
+                        if let start = viewModel.startTime { Text(start, style: .timer).monospacedDigit().fixedSize() }
+                    } else {
+                        Text("\(photos.selected.count) / \(photos.photos.count) selected")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                    }
                 }
                 if !viewModel.statusMessage.isEmpty {
                     Text(viewModel.statusMessage).textSelection(.enabled)
                 }
                 if !viewModel.log.isEmpty {
+                    HStack {
+                        Text("Live Log").font(.headline)
+                        Spacer()
+                        Button("Copy Log", systemImage: "doc.on.doc") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(viewModel.log.joined(separator: "\n"), forType: .string)
+                        }.controlSize(.small)
+                    }
                     ScrollViewReader { proxy in
                         ScrollView {
-                            VStack(spacing: 0) {
-                                Text(viewModel.log.joined(separator: "\n"))
-                                    .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            LazyVStack(alignment: .leading, spacing: 2) {
+                                ForEach(viewModel.log.indices, id: \.self) { i in
+                                    Text(verbatim: viewModel.log[i])
+                                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                }
                                 Color.clear.frame(height: 1).id("logEnd")
                             }
                         }
@@ -152,15 +168,15 @@ struct PhotogrammetryTabView: View {
             viewModel.statusMessage = "Select photos and enter a valid model name."
             return
         }
-        let output = FileManager.default.temporaryDirectory
-            .appendingPathComponent("IPA-Reconstruction-" + UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        } catch {
-            errorMessage = error.localizedDescription
-            showErrorAlert = true
-            return
-        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.message = String(localized: "Choose where to save the reconstructed model.")
+        panel.directoryURL = viewModel.mainFolder
+        guard panel.runModal() == .OK, let output = panel.url else { return }
+        if settings.enableSound { SoundPlayer.playSound(named: "start_capture") }
+        viewModel.inputCount = input.count
         viewModel.log = []
         viewModel.savePreferences()
         viewModel.isProcessing = true
@@ -197,7 +213,6 @@ struct PhotogrammetryTabView: View {
                 onError: { message in
                     DispatchQueue.main.async {
                         self.viewModel.isProcessing = false
-                        try? FileManager.default.removeItem(at: output)
                         self.errorMessage = message
                         self.viewModel.statusMessage = message
                         self.showErrorAlert = true

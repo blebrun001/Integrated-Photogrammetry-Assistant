@@ -45,18 +45,28 @@ final class ViewerResources: NSObject, WKURLSchemeHandler {
 }
 
 @MainActor
-final class ViewerViewModel: NSObject, ObservableObject, WKScriptMessageHandlerWithReply {
+private final class ViewerBridge: NSObject, WKScriptMessageHandlerWithReply {
+    weak var owner: ViewerViewModel?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let owner else { replyHandler(nil, "Viewer closed"); return }
+        owner.userContentController(controller, didReceive: message, replyHandler: replyHandler)
+    }
+}
+
+@MainActor
+final class ViewerViewModel: NSObject, ObservableObject, WKNavigationDelegate {
     static let formats = ["obj","glb","gltf","ply","stl","usdz","3mf"]
     let resources = ViewerResources()
     let web: WKWebView
-    @Published var source: URL?
+    @Published private(set) var sourceRevision = 0
+    @Published private(set) var source: URL?
     @Published var status = ""
-    @Published var manualPoints = 0
-    @Published var manualReferences = 0
-    @Published var calibration = ""
-    private var ready = false
+    @Published private(set) var pending: URL?
+    var canExport: Bool { ready && source != nil && pending == nil }
+    @Published private var ready = false
     private var automatic = false
-    private var manualMode = false
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -72,47 +82,43 @@ final class ViewerViewModel: NSObject, ObservableObject, WKScriptMessageHandlerW
         config.setURLSchemeHandler(resources, forURLScheme: "ipaasset")
         web = WKWebView(frame: .zero, configuration: config)
         super.init()
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "ipa")
+        let bridge = ViewerBridge()
+        bridge.owner = self
+        config.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "ipa")
+        web.navigationDelegate = self
         web.load(URLRequest(url: URL(string: "ipaasset://local/viewer.html")!))
     }
 
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // Never imply that in-memory edits survived a WebKit process restart.
+        ready = false
+        resources.key = UUID().uuidString
+        pending = nil
+        source = nil
+        sourceRevision += 1
+        status = String(localized: "The viewer restarted. Reopen the last saved model. Unsaved edits were lost.")
+        webView.load(URLRequest(url: URL(string: "ipaasset://local/viewer.html")!))
+    }
+
+    @discardableResult
+    func acceptDrop(_ urls: [URL]) -> Bool {
+        guard urls.count == 1, let file = urls.first, file.isFileURL,
+              !file.hasDirectoryPath, Self.formats.contains(file.pathExtension.lowercased()) else { return false }
+        open(file)
+        return true
+    }
+
     func open(_ url: URL, automatic: Bool = false) {
-        manualPoints = 0
-        manualReferences = 0
-        calibration = ""
-        source = url
+        status = ""
+        pending = url
         self.automatic = automatic
         resources.source = url
         resources.key = UUID().uuidString
         load()
     }
 
-    func setManualMode(_ enabled: Bool) {
-        manualMode = enabled
-        if ready { callViewer("window.ipaManualMode(enabled)", arguments: ["enabled": enabled]) }
-    }
-
-    func setManualPicking(_ picking: Bool) {
-        callViewer("window.ipaManualPicking(picking)", arguments: ["picking": picking])
-    }
-
-    func addManualReference(_ distance: Double) {
-        callViewer("window.ipaManualAdd(distance)", arguments: ["distance": distance])
-    }
-
-    func applyManualScale() {
-        callViewer("await window.ipaManualApply()")
-    }
-
-    private func callViewer(_ script: String, arguments: [String: Any] = [:]) {
-        Task {
-            do { _ = try await web.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page) }
-            catch { status = error.localizedDescription }
-        }
-    }
-
     func export(format: String) {
-        guard source != nil, Self.formats.contains(format) else { return }
+        guard canExport, Self.formats.contains(format) else { return }
         Task {
             do {
                 _ = try await web.callAsyncJavaScript(
@@ -123,42 +129,62 @@ final class ViewerViewModel: NSObject, ObservableObject, WKScriptMessageHandlerW
     }
 
     private func load() {
-        guard ready, let source else { return }
-        let path = URL(string: "ipaasset://local")!.appendingPathComponent(resources.key).appendingPathComponent(source.lastPathComponent)
-        let arguments: [String: Any] = ["path": path.absoluteString, "calibrated": automatic, "manual": manualMode]
+        guard ready, let pending else { return }
+        let key = resources.key
+        let path = URL(string: "ipaasset://local")!.appendingPathComponent(key).appendingPathComponent(pending.lastPathComponent)
+        let arguments: [String: Any] = ["path": path.absoluteString, "calibrated": automatic]
         Task {
+            guard key == resources.key else { return }
+            defer { if key == resources.key { self.pending = nil } }
             do {
-                _ = try await web.callAsyncJavaScript("await window.ipaOpen(path, calibrated, manual)", arguments: arguments, in: nil, contentWorld: .page)
-            } catch { status = error.localizedDescription }
+                let result = try await web.callAsyncJavaScript("return await window.ipaOpen(path, calibrated)", arguments: arguments, in: nil, contentWorld: .page)
+                guard key == resources.key else { return }
+                if result as? Bool == true {
+                    source = pending
+                    sourceRevision += 1
+                }
+                else if let message = result as? String { status = message }
+            } catch { if key == resources.key { status = error.localizedDescription } }
         }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.host == "local",
               let info = message.body as? [String: Any], let action = info["action"] as? String else { replyHandler(nil, "Invalid viewer request"); return }
-        if action == "manualScaleState" {
-            manualPoints = info["picks"] as? Int ?? 0
-            manualReferences = info["references"] as? Int ?? 0
-            calibration = info["calibrated"] as? String ?? ""
-            replyHandler(true, nil)
-            return
-        }
-        if action == "ready" { ready = true; replyHandler(true, nil); setManualMode(manualMode); load(); return }
+        if action == "ready" { ready = true; replyHandler(true, nil); load(); return }
         if action == "confirm" {
             let alert = NSAlert()
             alert.messageText = info["text"] as? String ?? ""
-            alert.addButton(withTitle: "Continue")
-            alert.addButton(withTitle: "Cancel")
-            replyHandler(alert.runModal() == .alertFirstButtonReturn, nil)
+            if let ext = info["ext"] as? String, let source, ext == source.pathExtension.lowercased() {
+                alert.informativeText = source.lastPathComponent
+                alert.addButton(withTitle: String(localized: "New version…"))
+                alert.addButton(withTitle: String(localized: "Replace original…"))
+                alert.addButton(withTitle: String(localized: "Cancel"))
+                switch alert.runModal() {
+                case .alertFirstButtonReturn: replyHandler("copy", nil)
+                case .alertSecondButtonReturn: replyHandler("replace", nil)
+                default: replyHandler(false, nil)
+                }
+            } else {
+                alert.addButton(withTitle: String(localized: "Continue"))
+                alert.addButton(withTitle: String(localized: "Cancel"))
+                replyHandler(alert.runModal() == .alertFirstButtonReturn, nil)
+            }
             return
         }
-        guard action == "save", let source, let ext = info["ext"] as? String,
+        guard action == "save", canExport, let source, let ext = info["ext"] as? String,
               (Self.formats + ["png"]).contains(ext), let payload = info["data"] as? String, let data = Data(base64Encoded: payload), !data.isEmpty else { replyHandler(nil, "Invalid export"); return }
         let panel = NSSavePanel()
         panel.directoryURL = source.path.hasPrefix(FileManager.default.temporaryDirectory.path)
             ? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             : source.deletingLastPathComponent()
-        panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + "-edited." + ext
+        // The system save panel confirms overwrites and grants sandbox access.
+        if info["replace"] as? Bool == true, ext == source.pathExtension.lowercased() {
+            panel.directoryURL = source.deletingLastPathComponent()
+            panel.nameFieldStringValue = source.lastPathComponent
+        } else {
+            panel.nameFieldStringValue = source.deletingPathExtension().lastPathComponent + "-edited." + ext
+        }
         panel.allowedContentTypes = [UTType(filenameExtension: ext) ?? .data]
         guard panel.runModal() == .OK, let destination = panel.url else { replyHandler(false, nil); return }
         var created: [URL] = []
@@ -174,6 +200,7 @@ final class ViewerViewModel: NSObject, ObservableObject, WKScriptMessageHandlerW
                 created.append(url)
             }
             try data.write(to: destination, options: .atomic)
+            if destination.standardizedFileURL == source.standardizedFileURL { sourceRevision += 1 }
             status = destination.lastPathComponent
             replyHandler(true, nil)
         } catch {

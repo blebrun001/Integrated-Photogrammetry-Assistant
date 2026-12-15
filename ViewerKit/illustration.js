@@ -2,9 +2,9 @@ import * as T from 'three';
 import {eachTriangle} from './formats.js';
 
 const directions = {Front:[0,0,1], Side:[1,0,0], Top:[0,1,0]};
-export function illustrate(root, mode, direction, fraction, calibrated) {
+export function illustrate(root, mode, direction, fraction, calibrated, width = 1200) {
     const views = mode === 'Multiview plate' ? Object.keys(directions) : [direction];
-    const width = 1200, height = 1200;
+    const height = width, ratio = width/1200;
     const sheet = document.createElement('canvas');
     sheet.width = width * views.length; sheet.height = height;
     const ctx = sheet.getContext('2d');
@@ -32,7 +32,7 @@ export function illustrate(root, mode, direction, fraction, calibrated) {
             ctx.save(); ctx.translate(index*width,0);
             if (mode === 'Cross section') {
                 const plane = axis.dot(box.min)+(axis.dot(box.max)-axis.dot(box.min))*fraction;
-                ctx.strokeStyle = '#151515'; ctx.lineWidth = 1.5; ctx.beginPath();
+                ctx.strokeStyle = '#151515'; ctx.lineWidth = 1.5*ratio; ctx.beginPath();
                 eachTriangle(root,(a,b,c) => {
                     const hits = [];
                     for (const [p,q] of [[a,b],[b,c],[c,a]]) {
@@ -59,13 +59,14 @@ export function illustrate(root, mode, direction, fraction, calibrated) {
                     ctx.putImageData(pixels,index*width,0);
                 }
             }
+            ctx.scale(ratio,ratio);
             ctx.fillStyle = '#161616'; ctx.font = '24px sans-serif';
-            ctx.fillText(view,24,36);
+            ctx.fillText(window.ipaStrings?.[view] ?? view,24,36);
             if (calibrated) {
                 const base = 10**Math.floor(Math.log10(span/5));
                 const cm = [5,2,1].map(n=>n*base).find(n=>n<=span/5);
-                ctx.fillRect(32,height-35,cm*width/span,5);
-                ctx.fillText(cm.toPrecision(2)+' cm',32,height-46);
+                ctx.fillRect(32,1165,cm*1200/span,5);
+                ctx.fillText(cm.toPrecision(2)+' cm',32,1154);
             }
             ctx.restore();
         });

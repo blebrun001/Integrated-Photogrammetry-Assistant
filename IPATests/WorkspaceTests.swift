@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 import RealityKit
 import PDFKit
@@ -31,8 +32,10 @@ final class WorkspaceTests: XCTestCase {
             throw XCTSkip("Set TEST_RUNNER_IPA_CAPTURE_FIXTURE to a photogrammetry image folder.")
         }
         let photos = PhotoSession()
-        photos.add([URL(fileURLWithPath: path, isDirectory: true)])
+        await photos.add([URL(fileURLWithPath: path, isDirectory: true)])
+        while photos.isAnalyzing { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertGreaterThan(photos.photos.count, 10)
+        photos.select(Array(photos.photos.indices), enabled: true)
         photos.photos[0].selected = false
         let input = photos.selected
         XCTAssertEqual(input.count, photos.photos.count - 1)
@@ -41,14 +44,20 @@ final class WorkspaceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         var result: URL?
         var failure: String?
+        let format = ProcessInfo.processInfo.environment["IPA_CAPTURE_FORMAT"] ?? "USDZ"
         var events = [String]()
         await PhotogrammetryManager.shared.startCapture(photos: input, outputFolder: folder, fileName: "fixture",
-            detail: .preview, sampleOrdering: .unordered, featureSensitivity: .normal, exportFormat: "USDZ",
-            maskMode: .include, compressImages: false, compressionQuality: 1, onEvent: { events.append($0) },
+            detail: .preview, sampleOrdering: .unordered, featureSensitivity: .normal, exportFormat: format,
+            maskMode: .include, compressImages: format == "OBJ", compressionQuality: 0.9, onEvent: { events.append($0) },
             onProgressUpdate: { _ in }, onCompletion: { result = $0 }, onError: { failure = $0 })
         XCTAssertNil(failure, events.suffix(5).joined(separator: "\n"))
         let model = try XCTUnwrap(result)
         XCTAssertGreaterThan(try Data(contentsOf: model).count, 100)
+        if format == "OBJ" {
+            let map = try XCTUnwrap(AutoScaleViewModel.diffuseTexture(for: model))
+            XCTAssertEqual(map.pathExtension.lowercased(), "jpg")
+            XCTAssertNotNil(NSImage(contentsOf: map))
+        }
         let viewer = ViewerViewModel()
         viewer.open(model)
         for _ in 0..<200 {
@@ -56,7 +65,7 @@ final class WorkspaceTests: XCTestCase {
             if status == "Model loaded." { return }
             try await Task.sleep(for: .milliseconds(100))
         }
-        XCTFail("Generated USDZ did not open in the Viewer.")
+        XCTFail("Generated \(format) failed to open: \(viewer.status)")
     }
 
     func testMarkerCornersInterpolateInsideLargeUVTriangles() throws {
@@ -79,5 +88,264 @@ final class WorkspaceTests: XCTestCase {
         let region = try XCTUnwrap(result.regions.first)
         XCTAssertEqual(region.text, "1")
         XCTAssertEqual(region.boundingBox.width / CGFloat(cg.width) * 21, 2, accuracy: 0.1)
+    }
+
+    @MainActor
+    func testReviewPreservesManualChoicesAndRejectsUnreadableFiles() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let good = folder.appendingPathComponent("a.png")
+        let bad = folder.appendingPathComponent("b.png")
+        let pixel = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg=="))
+        try pixel.write(to: good)
+        try Data().write(to: bad)
+        let session = PhotoSession()
+        await session.add([good,good])
+        session.select([0], enabled: false)
+        session.analyze()
+        await session.add([bad])
+        while session.isAnalyzing { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(session.photos.count, 2)
+        XCTAssertNotNil(session.photos[0].preview)
+        XCTAssertTrue(session.photos[1].unreadable)
+        XCTAssertTrue(session.selected.isEmpty)
+        session.select([0,1], enabled: true)
+        session.applyExclusion()
+        XCTAssertEqual(session.selected, [good])
+        XCTAssertTrue(PhotoSession().photos.isEmpty)
+    }
+
+    @MainActor
+    func testViewerOnSpecimen() async throws {
+        guard let path = ProcessInfo.processInfo.environment["IPA_MODEL_FIXTURE"] else {
+            throw XCTSkip("Set TEST_RUNNER_IPA_MODEL_FIXTURE to an OBJ file.")
+        }
+        let viewer = ViewerViewModel()
+        viewer.web.frame = CGRect(x: 0, y: 0, width: 1100, height: 700)
+        let url = URL(fileURLWithPath: path)
+        viewer.open(url)
+        for _ in 0..<300 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(viewer.source, url, viewer.status)
+        let result = try await viewer.web.evaluateJavaScript("""
+        (() => {
+            document.querySelector('[data-mode="Calibrate"]').click();
+            const canvas = document.querySelector('canvas'), rect = canvas.getBoundingClientRect();
+            for (let x = 0.2; x < 0.8; x += 0.04) {
+                canvas.dispatchEvent(new PointerEvent('pointerdown', {clientX:rect.width*x, clientY:rect.height/2}));
+                if (!document.querySelector('#add').disabled) break;
+            }
+            document.querySelector('#length').value = '2';
+            document.querySelector('#add').click();
+            document.querySelector('#apply').click();
+            return !document.querySelector('#undo').disabled && !document.querySelector('#bar').disabled;
+        })()
+        """) as? Bool
+        XCTAssertEqual(result, true)
+    }
+
+    @MainActor
+    func testNativeWorkspaceLayout() async throws {
+        let session = PhotoSession()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = try XCTUnwrap(NSImage(systemSymbolName: "cube", accessibilityDescription: nil))
+        let data = try XCTUnwrap(image.tiffRepresentation)
+        for i in 1...8 { try data.write(to: folder.appendingPathComponent("object-\(i).tiff")) }
+        await session.add([folder])
+        while session.isAnalyzing { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(session.photos.count, 8)
+        let review = NSHostingView(rootView: PhotoReview(session: session))
+        review.frame = NSRect(x: 0, y: 0, width: 920, height: 650)
+        review.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(review.fittingSize.width, 920)
+        let bitmap = try XCTUnwrap(review.bitmapImageRepForCachingDisplay(in: review.bounds))
+        review.cacheDisplay(in: review.bounds, to: bitmap)
+        let picture = NSImage(size: review.bounds.size)
+        picture.addRepresentation(bitmap)
+        let attachment = XCTAttachment(image: picture)
+        attachment.name = "Review"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testMarkerSheetToScaledOBJ() throws {
+        let scale = AutoScaleViewModel()
+        XCTAssertEqual(scale.selectedMarker.sideLengthCentimeters, scale.sheetSide)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("page.obj")
+        // A4 at half size. One detected marker must restore a width of 21 cm.
+        let mesh = """
+        v 0 0 0
+        v 10.5 0 0
+        v 10.5 14.85 0
+        v 0 14.85 0
+        vt 0 0
+        vt 1 0
+        vt 1 1
+        vt 0 1
+        f 1/1 2/2 3/3 4/4
+        """
+        try mesh.write(to: source, atomically: true, encoding: .utf8)
+        for side in [0.5, 1, 2, 3] {
+            scale.sheetSide = side
+            let diagonal = try XCTUnwrap(scale.currentDiagonalValue)
+            XCTAssertEqual(diagonal, side * sqrt(2), accuracy: 1e-12)
+            let pdf = MarkerSheet.pdf(sideCM: side)
+            let attachment = XCTAttachment(data: pdf, uniformTypeIdentifier: "com.adobe.pdf")
+            attachment.name = "IPA-MicroQR-\(side)cm.pdf"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            let page = try XCTUnwrap(PDFDocument(data: pdf)?.page(at: 0))
+            let bounds = page.bounds(for: .mediaBox)
+            XCTAssertEqual(bounds.width * 2.54 / 72, 21, accuracy: 0.001)
+            XCTAssertEqual(bounds.height * 2.54 / 72, 29.7, accuracy: 0.001)
+            let image = page.thumbnail(of: CGSize(width: 2100, height: 2970), for: .mediaBox)
+            let pixels = try XCTUnwrap(image.cgImageRepresentation)
+            let size = CGSize(width: pixels.width, height: pixels.height)
+            for mode in [AutoScaleViewModel.DetectionMode.automatic, .tiled] {
+                let options = BarcodeDetector.DetectionOptions.recommended(for: pixels, mode: mode)
+                let result = try BarcodeDetector().detectBarcodes(in: pixels, symbologies: [.microQR], options: options)
+                let region = try XCTUnwrap(result.regions.first(where: { $0.text == "1" }), "Side \(side)")
+                var errors: [Double] = []
+                for code in result.regions where code.text == "1" {
+                    let measured = try OBJMeshAnalyzer().measureDistance(objURL: source, boundingBox: code.boundingBox, textureSize: size, corners: code.corners)
+                    errors.append(abs(diagonal / measured.distance / 2 - 1) * 100)
+                    XCTAssertEqual(diagonal / measured.distance, 2, accuracy: 0.08, "Side \(side), corners \(code.corners)")
+                }
+                let summary = XCTAttachment(string: "mode=\(mode) side_cm=\(side) detected=\(errors.count) max_error_percent=\(errors.max() ?? 0)")
+                summary.name = "MarkerAccuracy"
+                summary.lifetime = .keepAlways
+                add(summary)
+                let measurement = try OBJMeshAnalyzer().measureDistance(objURL: source, boundingBox: region.boundingBox, textureSize: size, corners: region.corners)
+                scale.uncalibratedDistance = measurement.distance
+                let factor = try XCTUnwrap(scale.scaleFactor)
+                XCTAssertEqual(factor, 2, accuracy: 0.08, "Side \(side)")
+                let copy = try OBJScaler().scaleOBJ(file: source, uncalibrated: measurement.distance, real: diagonal, overwrite: false)
+                let parsed = try OBJMeshAnalyzer().parseMesh(at: copy)
+                XCTAssertEqual(parsed.vertices[1].x, 21, accuracy: 0.84)
+                XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), mesh)
+            }
+        }
+    }
+
+    @MainActor
+    func testScalePrecisionAndInputValidation() throws {
+        let model = AutoScaleViewModel()
+        for value in ["inf", "NaN", "2cm", "0", "-1", "1,3.8"] {
+            model.customSideLength = value
+            XCTAssertFalse(model.canAddCustomMarker)
+        }
+        model.customSideLength = "1,25"
+        model.addCustomMarker()
+        XCTAssertEqual(try XCTUnwrap(model.currentDiagonalValue), 1.25 * sqrt(2), accuracy: 1e-12)
+        model.uncalibratedDistance = 1e12
+        XCTAssertNotEqual(model.factorDescription, "0")
+    }
+
+    func testMaterialsAfterTextureCleanup() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mtl = dir.appendingPathComponent("sample.mtl")
+        try "newmtl tex.png\nmap_Kd textures/tex.png\nnorm norm0.png\nmap_ao ao0.png\n".write(to: mtl, atomically: true, encoding: .utf8)
+        try PhotogrammetryManager.updateMaterials(in: dir, renamed: ["tex.png": "tex.jpg"], removed: ["norm0.png","ao0.png"])
+        XCTAssertEqual(try String(contentsOf: mtl, encoding: .utf8), "newmtl tex.png\nmap_Kd textures/tex.jpg\n")
+    }
+
+    @MainActor
+    func testReviewHistoryAndClearDuringAnalysis() async throws {
+        let session = PhotoSession()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = try XCTUnwrap(NSImage(systemSymbolName: "cube", accessibilityDescription: nil))
+        let data = try XCTUnwrap(image.tiffRepresentation)
+        for i in 1...12 { try data.write(to: folder.appendingPathComponent("object-\(i).tiff")) }
+        await session.add([folder])
+        session.select([0,1], enabled: true)
+        session.select([0,1], enabled: false)
+        session.undoSelection()
+        XCTAssertTrue(session.photos[0].manualSelection && session.photos[0].selected)
+        session.select([0,1], enabled: nil)
+        XCTAssertFalse(session.photos[0].manualSelection)
+        session.clear()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(session.photos.isEmpty)
+        XCTAssertFalse(session.canUndoSelection)
+        XCTAssertFalse(session.isAnalyzing)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 12)
+        let values = PhotoScores(energy: 100, light: 0.3, dark: 0.1)
+        XCTAssertEqual(values.flags(0.4,0.2,0.2), ["Blur","Highlights"])
+        XCTAssertEqual(values.flags(0.6,0.4,0.05), ["Shadows"])
+    }
+
+    @MainActor
+    func testNativeNavigationWithoutPhotos() async throws {
+        let navigation = MainView.Navigation()
+        navigation.showViewer = false
+        let host = NSHostingView(rootView: MainView(navigation: navigation)
+            .environmentObject(LanguageManager())
+            .environmentObject(PhotogrammetryViewModel())
+            .environmentObject(AutoScaleViewModel())
+            .environmentObject(OBJRenamerViewModel())
+            .environmentObject(ReadmeGeneratorViewModel())
+            .environmentObject(FolderStructureViewModel())
+            .environmentObject(BoneFolderViewModel())
+            .environmentObject(SettingsManager.instance))
+        host.frame = NSRect(x: 0, y: 0, width: 1100, height: 750)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        var frames = Set<Data>()
+        for step in [MainView.Step.photos, .viewer, .tools] {
+            if step == .tools { navigation.openTool(.markers) }
+            else { navigation.step = step }
+            try await Task.sleep(for: .milliseconds(150))
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            XCTAssertTrue(frames.insert(data).inserted, "Unchanged workspace at \(step)")
+            let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.png")
+            attachment.name = "Workspace-\(step)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    @MainActor
+    func testViewerDropFailureAndRelease() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".obj")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n".write(to: file, atomically: true, encoding: .utf8)
+        weak var released: ViewerViewModel?
+        do {
+            let viewer = ViewerViewModel()
+            released = viewer
+            XCTAssertFalse(viewer.acceptDrop([file,file]))
+            XCTAssertFalse(viewer.acceptDrop([file.appendingPathExtension("txt")]))
+            XCTAssertTrue(viewer.acceptDrop([file]))
+            for _ in 0..<100 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(viewer.source, file)
+            XCTAssertTrue(viewer.canExport)
+            viewer.open(file.appendingPathExtension("obj"))
+            for _ in 0..<100 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(viewer.source, file)
+            XCTAssertTrue(viewer.canExport)
+            XCTAssertFalse(viewer.status.isEmpty)
+            viewer.webViewWebContentProcessDidTerminate(viewer.web)
+            XCTAssertFalse(viewer.canExport)
+            XCTAssertNil(viewer.source)
+            viewer.open(file)
+            for _ in 0..<100 where viewer.pending != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertEqual(viewer.source, file)
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(released)
     }
 }

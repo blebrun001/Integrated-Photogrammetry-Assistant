@@ -4,14 +4,16 @@
 
 # Integrated Photogrammetry Assistant
 
-Integrated Photogrammetry Assistant 2 is a macOS application developed at IPHES-CERCA by Brice Lebrun for reconstructing, documenting and publishing archaeological objects. Each session works with one object. Source photos stay at their original locations.
+Integrated Photogrammetry Assistant 2.2 is a macOS application developed at IPHES-CERCA by Brice Lebrun for reconstructing, documenting and publishing archaeological objects. Each session works with one object. Source photos stay at their original locations.
 
 ## Working with an object
 
-1. Drop photos or a folder into **Photos**, then check thumbnails for blur, clipped highlights and clipped shadows. Adjust each tolerance, rerun analysis or select images manually.
-2. Open **Reconstruction** to choose detail, ordering, sensitivity, masking, texture compression and cleanup. RealityKit processes the selected images and the resulting OBJ or USDZ opens in the Viewer. Use **Export** when you are ready to save the model.
-3. Use the collapsible **Viewer** pane on the right to open and inspect an existing model alongside the workflow. Orbit the camera, switch between four surface styles, or pick two surface points. In **Manual Scale**, select pairs of points in the viewer, enter their known distances in centimetres and apply the mean of their scale factors. Drag in rotation mode or enter angles in degrees. **Undo edit** reverses the latest edit.
-4. For an OBJ with a textured Micro QR marker, **Auto Scale** provides an alternative. Select the texture and marker size, detect the symbol, then confirm the factor and choose a copy or replacement. Under **Tools → Print QR markers**, print the PDF on A4 at 100% and check the physical side length before capture.
+Use **⌘1–⌘5** for Photos, Reconstruction, Viewer, Auto Scale and Tools. Steps with missing inputs remain disabled. The six optional tools are listed together in Tools.
+
+1. Drop photos or a folder into **Photos**, then check thumbnails for blur, clipped highlights and clipped shadows. Adjust each tolerance to reclassify the thumbnails immediately. **Analyze again** reads the source files again. Use the magnifier to inspect originals in Quick Look. Undo selection changes or clear the photo list without deleting files. Filter to **Flagged** or **Excluded** and use **Selection** to change all matching photos. Manual choices take priority over automatic exclusion. Unreadable files remain visible and cannot enter a reconstruction.
+2. Open **Reconstruction** to choose detail, ordering, sensitivity, masking, texture compression and cleanup. After analysis finishes, press **Start** and choose the output folder. RealityKit processes the selected images. IPA saves a new OBJ folder or USDZ file there and opens the result in the Viewer. A name conflict leaves the existing model untouched.
+3. Drop a model into the side pane or choose **Viewer** for a full-width workspace. **Fit model** restores the camera. In **Measure distance**, select two points on the surface. Switch to **Orbit camera** between picks to reach another face. Distances appear in centimetres only after calibration. In **Calibrate**, enter the known distance and press Return. Click a reference to inspect or correct it, or remove it with ×. **Apply calibration** uses the mean of the individual scale factors. In **Rotate model**, drag or enter angles in degrees. Check the largest deviation from the mean before applying the scale. **Undo edit** restores the references after calibration. **Redo edit** reapplies the change. The X, Y and Z extents describe a bounding box in the current model orientation and appear only after calibration. When saving in the original format, choose a new version or replacement and confirm the destination in the system dialog.
+4. For an OBJ with a textured Micro QR marker, **Auto Scale** provides an alternative. Select the texture and marker size, detect the symbol, then confirm the factor and choose a copy or replacement. Try **Tiling** if **Auto** misses a symbol. It scans large textures at two tile sizes. Overlapping UV islands may require a different marker or manual calibration. Under **Tools → Print QR markers**, print the PDF on A4 at 100% without fitting. Check the 10 cm gauge and measure the black symbol, excluding its white margin. In a new session, select the printed size again. Every symbol has the same payload. Its size cannot be inferred from its contents.
 
 The photo selection, open model and calibration status last for the current session. Quality tolerances and reconstruction preferences persist between launches. Each model opened from disk starts with an unverified calibration status.
 
@@ -19,7 +21,7 @@ The photo selection, open model and calibration status last for the current sess
 
 The offline Viewer imports and exports OBJ, GLB, glTF, PLY, STL, USDZ and 3MF. Choose a destination when saving. Keep OBJ, MTL and texture files together. For unitless OBJ, STL and PLY, IPA exports coordinates in centimetres. GLB, glTF and USDZ exports use metres, and 3MF declares centimetres. Conversion dialogs describe format-specific losses. The exchange workflow targets static triangle meshes.
 
-Export a PNG of an orthographic view, a multiview plate, a silhouette, an outline profile or a section at a chosen position along the viewing axis. Calibrated models can include a centimetre scale bar.
+Export a PNG of an orthographic view, a multiview plate, a silhouette, an outline profile or a section at a chosen position along the viewing axis. Choose 1200 or 2400 pixels per view and use **Preview** to check the exact PNG before saving. Calibrated models can include a centimetre scale bar.
 
 **Tools** also includes OBJ Renamer, Folder Structure, Bone Folder with UBERON lookup, README Generator and Dataverse Upload. These tools can be used before importing photos.
 
@@ -82,7 +84,7 @@ The active language can be changed at runtime from the toolbar globe button. Swi
 
 - The bundled Viewer builds with the app offline. After editing its JavaScript sources, run `cd ViewerKit && npm ci && npm run build` to refresh the checked-in bundle.
 - In `ViewerKit`, run `npx playwright-core install chromium` and `npm test` to check textured round trips, units, calibration, rotations and the graphical scale. Set `CHROME_PATH` to use an existing Chrome installation.
-- The optional reconstruction integration test accepts a photo directory via `TEST_RUNNER_IPA_CAPTURE_FIXTURE` when running `xcodebuild test`. It reconstructs a preview in a temporary directory and opens it in the embedded Viewer.
+- The optional reconstruction integration test accepts a photo directory via `TEST_RUNNER_IPA_CAPTURE_FIXTURE` when running `xcodebuild test`. It reconstructs a preview in a temporary directory and opens it in the embedded Viewer. Set `TEST_RUNNER_IPA_CAPTURE_FORMAT=OBJ` to check a compressed OBJ with its linked JPEG instead of USDZ. Set `TEST_RUNNER_IPA_MODEL_FIXTURE` to an OBJ file to test surface picking and calibration in the native WebKit view.
 - Project preferences are stored via `AppStorage` in `SettingsManager`.
 - Photogrammetry sessions are coordinated by `PhotogrammetryManager`, which also supervises export clean-up.
 - Micro QR detection and auto-scaling live inside `AutoScaleViewModel` and related views.

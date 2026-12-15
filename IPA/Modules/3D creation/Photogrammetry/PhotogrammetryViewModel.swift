@@ -25,6 +25,7 @@ class PhotogrammetryViewModel: ObservableObject {
     // Progress tracking
     @Published var progress: Double = 0.0
     @Published var isProcessing: Bool = false
+    @Published var inputCount = 0
     @Published var statusMessage: String = "Select main working folder."
     @Published var startTime: Date? = nil
     

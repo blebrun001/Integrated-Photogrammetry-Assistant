@@ -1,8 +1,25 @@
 import SwiftUI
+import QuickLook
 
 struct PhotoReview: View {
     @ObservedObject var session: PhotoSession
+    @State private var preview: URL?
+    @State private var confirmClear = false
     @State private var dropTargeted = false
+
+    private enum Filter: String, CaseIterable {
+        case all = "All photos", flagged = "Flagged", excluded = "Excluded"
+    }
+    @State private var filter = Filter.all
+    private var visible: [Int] {
+        session.photos.indices.filter { index in
+            switch filter {
+            case .all: true
+            case .flagged: !session.photos[index].defects.isEmpty
+            case .excluded: !session.photos[index].selected
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -15,6 +32,7 @@ struct PhotoReview: View {
                         .monospacedDigit().foregroundStyle(.secondary)
                 }
                 Spacer()
+                if session.imports > 0 { ProgressView().controlSize(.small) }
                 if !session.photos.isEmpty {
                     Button("Add photos…", systemImage: "plus", action: choosePhotos)
                 }
@@ -31,15 +49,47 @@ struct PhotoReview: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else {
+                let indices = visible
+                HStack {
+                    Picker("Source photos", selection: $filter) {
+                        ForEach(Filter.allCases, id: \.self) { entry in
+                            Text(LocalizedStringKey(entry.rawValue)).tag(entry)
+                        }
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                    Text(indices.count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                    Spacer()
+                    Button("Undo selection", systemImage: "arrow.uturn.backward") { session.undoSelection() }
+                        .labelStyle(.iconOnly)
+                        .help("Undo selection")
+                        .disabled(!session.canUndoSelection)
+                    Menu("Selection") {
+                        Button("Select visible") { session.select(indices, enabled: true) }.disabled(indices.isEmpty)
+                        Button("Deselect visible") { session.select(indices, enabled: false) }.disabled(indices.isEmpty)
+                        Button("Use automatic selection") { session.select(indices, enabled: nil) }
+                            .disabled(indices.isEmpty)
+                        Divider()
+                        Button("Clear photo list…", role: .destructive) { confirmClear = true }
+                    }.fixedSize()
+                }
+                if session.isAnalyzing { ProgressView(value: session.progress) }
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
-                        ForEach($session.photos) { $photo in
-                            PhotoTile(photo: $photo)
+                        ForEach(indices, id: \.self) { index in
+                            let item = session.photos[index]
+                            PhotoTile(photo: item) { session.select([index], enabled: $0) }
+                                .disabled(item.unreadable)
+                                .overlay(alignment: .topTrailing) {
+                                    Button("Inspect original", systemImage: "magnifyingglass") { preview = item.id }
+                                        .labelStyle(.iconOnly)
+                                        .help("Inspect original")
+                                        .padding(6)
+                                }
                         }
                     }.padding(3)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay {
+                    if indices.isEmpty { Text("No matching photos").foregroundStyle(.secondary) }
                     if dropTargeted {
                         RoundedRectangle(cornerRadius: 10)
                             .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
@@ -55,8 +105,19 @@ struct PhotoReview: View {
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
+        .quickLookPreview($preview, in: visible.map { session.photos[$0].id })
+        .alert("Remove all photos from this session?", isPresented: $confirmClear) {
+            Button("Cancel", role: .cancel) {}
+            Button("Clear photos", role: .destructive) {
+                preview = nil
+                filter = .all
+                session.clear()
+            }
+        } message: {
+            Text("This clears the photo selection for this session. Original files and saved models stay on disk.")
+        }
         .dropDestination(for: URL.self) { urls, _ in
-            session.add(urls)
+            Task { await session.add(urls) }
             return true
         } isTargeted: { dropTargeted = $0 }
     }
@@ -67,6 +128,7 @@ struct PhotoReview: View {
                 Label("Photo quality", systemImage: "slider.horizontal.3").font(.headline)
                 Spacer()
                 Toggle("Deselect flagged photos", isOn: $session.exclude)
+                    .onChange(of: session.exclude) { session.applyExclusion() }
                 Button("Analyze again", systemImage: "arrow.clockwise") { session.analyze() }
             }
             HStack(spacing: 24) {
@@ -84,7 +146,9 @@ struct PhotoReview: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text("\(name) tolerance · \(Int(value.wrappedValue * 100))%")
                 .font(.callout).monospacedDigit()
-            Slider(value: value, in: 0...1) { Text(name) }.labelsHidden()
+            Slider(value: value, in: 0...1) { Text(name) }
+                .labelsHidden()
+                .onChange(of: value.wrappedValue) { session.applyExclusion() }
         }
     }
 
@@ -92,18 +156,19 @@ struct PhotoReview: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        if panel.runModal() == .OK { session.add(panel.urls) }
+        if panel.runModal() == .OK {
+            let urls = panel.urls
+            Task { await session.add(urls) }
+        }
     }
 }
 
 private struct PhotoTile: View {
-    @Binding var photo: PhotoItem
+    let photo: PhotoItem
+    let select: (Bool) -> Void
 
     var body: some View {
-        Toggle(isOn: Binding(get: { photo.selected }, set: {
-            photo.selected = $0
-            photo.manualSelection = true
-        })) {
+        Toggle(isOn: Binding(get: { photo.selected }, set: select)) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
                     Rectangle().fill(.quaternary)

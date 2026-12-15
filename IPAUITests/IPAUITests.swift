@@ -35,14 +35,13 @@ final class IPAUITests: XCTestCase {
         toggleViewer.click()
         XCTAssertTrue(app.buttons["viewer.open"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Review"].exists)
-        XCTAssertFalse(app.buttons["Reconstruction"].isEnabled)
+        XCTAssertFalse(app.buttons["step.capture"].isEnabled)
         app.activate()
         XCTAssertTrue(app.buttons["viewer.open"].waitForExistence(timeout: 5), app.debugDescription)
-        app.buttons["Tools"].click()
-        let toolPicker = app.popUpButtons.firstMatch
-        XCTAssertTrue(toolPicker.waitForExistence(timeout: 5))
-        toolPicker.click()
-        app.menuItems["Print QR markers"].click()
+        app.buttons["step.tools"].click()
+        let markerTool = app.buttons["tool.markers"]
+        XCTAssertTrue(markerTool.waitForExistence(timeout: 5))
+        markerTool.click()
         XCTAssertTrue(app.buttons["markers.export"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["viewer.open"].exists)
     }
@@ -71,9 +70,9 @@ final class IPAUITests: XCTestCase {
         let tile = app.descendants(matching: .any)["photo.sample.png"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
         tile.click()
-        XCTAssertFalse(app.buttons["Reconstruction"].isEnabled)
+        XCTAssertFalse(app.buttons["step.capture"].isEnabled)
         tile.click()
-        app.buttons["Reconstruction"].click()
+        app.buttons["step.capture"].click()
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Stop"].isEnabled)
     }

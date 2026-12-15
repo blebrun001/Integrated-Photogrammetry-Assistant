@@ -54,8 +54,13 @@ final class AutoScaleViewModel: ObservableObject {
     }
 
     @Published var markerOptions: [MarkerOption]
-    @Published var selectedMarker: MarkerOption {
-        didSet { updateRealWorldValueFromSelection() }
+    @Published var selectedMarker: MarkerOption
+    @Published var sheetSide = 1.0 {
+        didSet {
+            if let preset = markerOptions.first(where: { !$0.isCustom && $0.sideLengthCentimeters == sheetSide }) {
+                selectedMarker = preset
+            }
+        }
     }
     @Published var customSideLength: String = ""
     @Published var objURL: URL?
@@ -64,7 +69,6 @@ final class AutoScaleViewModel: ObservableObject {
     @Published var recognizedRegions: [OCRTextRegion] = []
     @Published var selectedRegion: OCRTextRegion?
     @Published var uncalibratedDistance: Double?
-    @Published var realWorldValue: String = ""
     @Published var statusMessage: String = ""
     @Published var isProcessing: Bool = false
     @Published var manualOverride: String = ""
@@ -72,15 +76,12 @@ final class AutoScaleViewModel: ObservableObject {
     @Published var detectionMode: DetectionMode = .automatic
     @Published var detectionSummary: String = ""
 
-    private let analyzer = OBJMeshAnalyzer()
-    private let barcodeDetector = BarcodeDetector()
-    private var cancellables = Set<AnyCancellable>()
+    private var operation = UUID()
 
     init() {
         let defaults = MarkerOption.defaults
         markerOptions = defaults
-        selectedMarker = defaults[0]
-        realWorldValue = AutoScaleViewModel.formatLength(defaults[0].diagonalLengthCentimeters)
+        selectedMarker = defaults.first { $0.sideLengthCentimeters == 1 } ?? defaults[0]
 
     }
 
@@ -98,11 +99,9 @@ final class AutoScaleViewModel: ObservableObject {
 
     private static func parseLength(from string: String) -> Double? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        if let number = lengthFormatter.number(from: trimmed) {
-            return number.doubleValue
-        }
-        return Double(trimmed)
+        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value.isFinite, value > 0 else { return nil }
+        return value
     }
 
     private static func makeDetectionSummary(outcome: BarcodeDetector.DetectionOutcome) -> String {
@@ -116,12 +115,19 @@ final class AutoScaleViewModel: ObservableObject {
         }
     }
 
-    private func updateRealWorldValueFromSelection() {
-        realWorldValue = AutoScaleViewModel.formatLength(selectedMarker.diagonalLengthCentimeters)
+    var currentDiagonalValue: Double? {
+        let value = selectedMarker.diagonalLengthCentimeters
+        return value.isFinite && value > 0 ? value : nil
     }
 
-    var currentDiagonalValue: Double? {
-        AutoScaleViewModel.parseLength(from: realWorldValue)
+    var scaleFactor: Double? {
+        guard let diagonal = currentDiagonalValue, let distance = uncalibratedDistance, distance > 0 else { return nil }
+        let factor = diagonal / distance
+        return factor.isFinite && factor > 0 ? factor : nil
+    }
+
+    var factorDescription: String {
+        scaleFactor?.formatted(.number.precision(.significantDigits(1...8))) ?? "—"
     }
 
     var selectedMarkerSummary: String {
@@ -141,11 +147,6 @@ final class AutoScaleViewModel: ObservableObject {
                 return String(format: NSLocalizedString("%@ = %@ cm (diag. %@ cm)", comment: "Legend entry describing marker type"), name, side, diagonal)
             }
             .joined(separator: " • ")
-    }
-
-    var isDiagonalInputValid: Bool {
-        guard let value = currentDiagonalValue else { return false }
-        return value > 0
     }
 
     var canAddCustomMarker: Bool {
@@ -182,6 +183,8 @@ final class AutoScaleViewModel: ObservableObject {
     }
 
     func setOBJ(url: URL) {
+        operation = UUID()
+        isProcessing = false
         objURL = url
         textureURL = nil
         textureImage = nil
@@ -191,17 +194,28 @@ final class AutoScaleViewModel: ObservableObject {
         manualOverride = ""
         selectedRegionPreview = nil
         statusMessage = String(format: NSLocalizedString("OBJ selected: %@. Select a texture to continue.", comment: "Status after selecting OBJ"), url.lastPathComponent)
-        let folder = url.deletingLastPathComponent()
-        if let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil),
-           let material = files.first(where: { $0.pathExtension.lowercased() == "mtl" }),
-           let text = try? String(contentsOf: material, encoding: .utf8),
-           let line = text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix("map_Kd ") }) {
-            let filename = line.dropFirst(7).trimmingCharacters(in: .whitespaces)
-            let texture = folder.appendingPathComponent(filename).standardizedFileURL
-            if texture.path.hasPrefix(folder.standardizedFileURL.path + "/"), FileManager.default.isReadableFile(atPath: texture.path) {
-                setTexture(url: texture)
+        if let texture = Self.diffuseTexture(for: url) { setTexture(url: texture) }
+    }
+
+    // Only suggest a texture belonging to this mesh. Multiple exports often share a folder.
+    nonisolated static func diffuseTexture(for obj: URL) -> URL? {
+        let folder = obj.deletingLastPathComponent().resolvingSymlinksInPath()
+        func companion(_ file: URL, keyword: String) -> URL? {
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+            defer { try? handle.close() }
+            guard let data = try? handle.read(upToCount: 65536) else { return nil }
+            for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+                let fields = line.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+                guard fields.count == 2, fields[0] == keyword else { continue }
+                let name = fields[1].trimmingCharacters(in: .whitespaces)
+                let path = file.deletingLastPathComponent().appendingPathComponent(name).standardizedFileURL.resolvingSymlinksInPath()
+                guard path.path.hasPrefix(folder.path + "/"), FileManager.default.isReadableFile(atPath: path.path) else { return nil }
+                return path
             }
+            return nil
         }
+        guard let material = companion(obj, keyword: "mtllib") else { return nil }
+        return companion(material, keyword: "map_Kd")
     }
 
     func setTexture(url: URL) {
@@ -211,6 +225,8 @@ final class AutoScaleViewModel: ObservableObject {
                 statusMessage = AutoScaleError.textureLoadingFailed.localizedDescription
                 return
             }
+            operation = UUID()
+            isProcessing = false
             textureURL = url
             textureImage = image
             recognizedRegions = []
@@ -218,7 +234,6 @@ final class AutoScaleViewModel: ObservableObject {
             uncalibratedDistance = nil
             manualOverride = ""
             selectedRegionPreview = nil
-            updateRealWorldValueFromSelection()
             statusMessage = String(format: NSLocalizedString("Texture selected: %@. Run Micro QR detection to proceed.", comment: "Status after selecting texture"), url.lastPathComponent)
         } catch {
             statusMessage = error.localizedDescription
@@ -235,7 +250,10 @@ final class AutoScaleViewModel: ObservableObject {
         detectionSummary = ""
         statusMessage = NSLocalizedString("Analyzing texture...", comment: "Status while analyzing texture")
 
-        Task(priority: .userInitiated) {
+        let mode = detectionMode
+        let token = UUID()
+        operation = token
+        Task.detached(priority: .userInitiated) { [self] in
             do {
                 let textureData = try Data(contentsOf: textureURL)
                 guard let cgImage = textureData.makeCGImage() else {
@@ -244,9 +262,9 @@ final class AutoScaleViewModel: ObservableObject {
 
                 let detectionOptions = BarcodeDetector.DetectionOptions.recommended(
                     for: cgImage,
-                    mode: self.detectionMode
+                    mode: mode
                 )
-                let detectionOutcome = try barcodeDetector.detectBarcodes(
+                let detectionOutcome = try BarcodeDetector().detectBarcodes(
                     in: cgImage,
                     symbologies: [.microQR],
                     options: detectionOptions
@@ -255,11 +273,13 @@ final class AutoScaleViewModel: ObservableObject {
                 try Task.checkCancellation()
 
                 await MainActor.run {
-                    applyDetectionOutcome(detectionOutcome, textureData: textureData, textureName: textureURL.lastPathComponent)
+                    guard self.operation == token else { return }
+                    self.applyDetectionOutcome(detectionOutcome, textureData: textureData, textureName: textureURL.lastPathComponent)
                 }
             } catch {
                 let errorMessage = error.localizedDescription
                 await MainActor.run {
+                    guard self.operation == token else { return }
                     self.isProcessing = false
                     self.uncalibratedDistance = nil
                     self.statusMessage = errorMessage
@@ -276,27 +296,33 @@ final class AutoScaleViewModel: ObservableObject {
         }
 
         isProcessing = true
+        uncalibratedDistance = nil
+        manualOverride = ""
         selectedRegion = region
         selectedRegionPreview = makePreview(for: region)
         statusMessage = NSLocalizedString("Computing 3D distance...", comment: "Status while computing distance")
 
-        Task(priority: .userInitiated) {
+        let token = UUID()
+        operation = token
+        Task.detached(priority: .userInitiated) { [self] in
             do {
-                let measurement = try analyzer.measureDistance(
+                let measurement = try OBJMeshAnalyzer().measureDistance(
                     objURL: objURL,
                     boundingBox: region.boundingBox,
                     textureSize: CGSize(width: pixels.width, height: pixels.height), corners: region.corners
                 )
                 await MainActor.run {
+                    guard self.operation == token else { return }
                     self.uncalibratedDistance = measurement.distance
                     if let distance = self.uncalibratedDistance {
                         self.statusMessage = String(format: NSLocalizedString("Uncalibrated measurement: %.3f units", comment: "Status showing uncalibrated distance"), distance)
-                        self.manualOverride = String(format: "%.3f", distance)
+                        self.manualOverride = String(distance)
                     }
                     self.isProcessing = false
                 }
             } catch {
                 await MainActor.run {
+                    guard self.operation == token else { return }
                     self.isProcessing = false
                     self.statusMessage = error.localizedDescription
                 }
@@ -321,7 +347,9 @@ final class AutoScaleViewModel: ObservableObject {
         isProcessing = true
         statusMessage = NSLocalizedString("Scaling model...", comment: "Status while scaling")
 
-        Task(priority: .userInitiated) {
+        let token = UUID()
+        operation = token
+        Task.detached(priority: .userInitiated) { [self] in
             do {
                 let scaler = OBJScaler()
                 let resultURL = try scaler.scaleOBJ(
@@ -331,12 +359,14 @@ final class AutoScaleViewModel: ObservableObject {
                     overwrite: overwrite
                 )
                 await MainActor.run {
+                    guard self.operation == token else { return }
                     self.isProcessing = false
                     NotificationCenter.default.post(name: .autoScaledModel, object: resultURL)
                     self.statusMessage = String(format: NSLocalizedString("Scaled model saved: %@", comment: "Status after scaling"), resultURL.lastPathComponent)
                 }
             } catch {
                 await MainActor.run {
+                    guard self.operation == token else { return }
                     self.isProcessing = false
                     self.statusMessage = error.localizedDescription
                 }

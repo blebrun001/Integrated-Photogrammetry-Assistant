@@ -27,10 +27,13 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     t.after(()=>browser.close());
     const page = await browser.newPage();
-    let lastSave;
+    let lastSave, decision = 'copy';
     const confirmations = [];
     await page.exposeFunction('viewerMessage',message=>{
-        if (message.action === 'confirm') confirmations.push(message.text);
+        if (message.action === 'confirm') {
+            confirmations.push(message.text);
+            if (message.ext) return decision;
+        }
         if (message.action === 'save') {
             lastSave = message;
             files.set('/saved.'+message.ext,Buffer.from(message.data,'base64'));
@@ -65,8 +68,13 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
     }
 
     await open('test.obj');
-    await page.evaluate(() => window.ipaManualMode(true));
     assert.equal(await page.locator('#panel').isVisible(), true);
+    await page.getByRole('button', {name:'Measure distance'}).click();
+    assert.equal(await page.locator('#tool').inputValue(), 'Measure distance');
+    assert.equal(await page.locator('#reference').isVisible(), false);
+    await page.getByRole('button', {name:'Calibrate', exact:true}).click();
+    assert.equal(await page.locator('#reference').isVisible(), true);
+    assert.equal(await page.getByRole('button', {name:'Calibrate', exact:true}).getAttribute('aria-pressed'), 'true');
     const rect = await page.locator('canvas').boundingBox();
     const click = dx=>page.mouse.click(rect.x+rect.width/2+dx,rect.y+rect.height/2);
     await click(-15); await click(15);
@@ -83,24 +91,57 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         return count;
     }, screenshot.toString('base64'));
     assert(orangePixels > 50, 'both measurement markers are visible on the model');
-    await page.evaluate(() => window.ipaManualPicking(false));
-    await page.evaluate(() => window.ipaManualPicking(true));
+    assert.equal(await page.locator('#segment').isVisible(),true);
+    await page.click('#back');
+    assert.equal(await page.locator('#add').isDisabled(),true);
+    await click(15);
+    const mode = name=>page.getByRole('button',{name,exact:true}).click();
+    await mode('Orbit camera');
+    await mode('Calibrate');
     assert.equal(await page.locator('#add').isEnabled(), true, 'orbiting preserves selected points');
-    await page.evaluate(() => window.ipaManualAdd(2));
-    for (const cm of [4]) {
+    const add = async cm=>{
+        await page.fill('#length',String(cm));
+        await page.press('#length','Enter');
+    };
+    await add('3.2,4');
+    assert.equal(await page.locator('#refs li').count(),0);
+    await add('5,25');
+    assert.match(await page.textContent('#refs'),/5[.,]25 cm/);
+    await page.click('#refs button:last-child');
+    assert.equal(await page.locator('#apply').isDisabled(),true);
+    for (const cm of [2,4]) {
         await click(-15); await click(15);
-        await page.evaluate(value => window.ipaManualAdd(value), cm);
+        await add(cm);
     }
     assert.match(await page.locator('#count').textContent(),/^2 /);
-    await page.evaluate(() => window.ipaManualApply());
-    await page.evaluate(() => window.ipaManualMode(false));
+    assert.match(await page.textContent('#mean'), /Mean factor/);
+    assert.match(await page.textContent('#spread'), /33[.,]33/);
+    await page.click('#refs li:first-child button:first-child');
+    assert.equal(await page.inputValue('#length'),'2');
+    await add(2);
+    assert.equal(await page.locator('#refs li').count(),2);
+    await page.click('#apply');
+    await mode('Measure distance');
+    await click(-15); await click(15);
+    assert.equal(await page.locator('#reading').textContent().then(s=>s.endsWith(' cm')),true);
     assert(confirmations.some(s=>s.includes('Replace automatic calibration')));
     assert.equal(await page.locator('#calibration').textContent(),'Calibrated · Manual');
     await save('obj'); assert(bounds()[0]>2);
-    await page.click('#undo'); await save('obj'); assert.equal(bounds()[0],2);
+    await page.click('#undo');
+    assert.equal(await page.locator('#refs li').count(),2);
+    assert.match(await page.textContent('#extents'), /2 × 2 × 0 cm/);
+    await page.click('#redo');
+    assert.equal(await page.locator('#refs li').count(),0);
+    assert.equal(await page.textContent('#calibration'),'Calibrated · Manual');
+    await page.click('#undo');
+    decision = 'replace';
+    await save('obj');
+    assert.equal(lastSave.replace,true);
+    decision = 'copy'; assert.equal(bounds()[0],2);
+    await mode('Rotate model');
     await page.fill('#y','90'); await page.locator('#y').press('Tab');
     await save('obj'); assert(Math.abs(bounds()[2]-2)<1e-6);
-    await page.selectOption('#tool','Rotate model');
+    await page.getByRole('button', {name:'Rotate model'}).click();
     await page.mouse.move(rect.width/2,rect.height/2); await page.mouse.down();
     await page.mouse.move(rect.width/2+80,rect.height/2+30); await page.mouse.up();
     await save('obj'); assert(bounds()[0]>0.1);
@@ -123,5 +164,37 @@ test('viewer calibration, orientation, dimensional round trips and illustrations
         },lastSave.data);
         // A 0.5 cm bar with a square of side 2 cm in a 1.12-diagonal orthographic field.
         assert(Math.abs(barPixels-0.5*1200/(Math.sqrt(8)*1.12))<1,mode+' scale bar');
+    }
+
+    await page.selectOption('#resolution','2400');
+    await page.selectOption('#doc','Orthographic view');
+    await page.click('#preview');
+    await page.waitForSelector('dialog[open]');
+    assert.equal(await page.textContent('#dimensions'),'2400 × 2400 px');
+    await page.click('#saveProof');
+    await page.waitForSelector('dialog[open]',{state:'hidden'});
+    assert.equal(files.get('/saved.png').readUInt32BE(16),2400);
+    await page.evaluate(url=>window.ipaOpen(url,false),base+'/test.obj');
+    assert.equal(await page.locator('#bar').isDisabled(),true);
+    assert.equal(await page.textContent('#extents'),'');
+    assert.equal(await page.locator('#redo').isDisabled(),true);
+    await mode('Measure distance');
+    await click(-15); await click(15);
+    assert.doesNotMatch(await page.locator('#reading').textContent(),/cm/);
+    await page.evaluate(url=>window.ipaOpen(url,false),base+'/missing.obj');
+    assert.equal(await page.locator('#panel').isVisible(),true);
+    await save('obj');
+    assert.equal(bounds()[0],2);
+    assert.equal(lastSave.replace,false);
+    assert(confirmations.at(-1).includes('Scale unverified'));
+    decision = false;
+    lastSave = null;
+    await page.evaluate(()=>document.querySelector('#save').onclick());
+    assert.equal(lastSave,null);
+    for (const width of [450,680,1100]) {
+        await page.setViewportSize({width,height:650});
+        await mode('Calibrate');
+        assert.equal(await page.evaluate(()=>panel.scrollWidth <= panel.clientWidth),true);
+        await page.click('#fit');
     }
 });

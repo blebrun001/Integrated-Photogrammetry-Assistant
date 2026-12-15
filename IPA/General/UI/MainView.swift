@@ -9,13 +9,23 @@ extension Notification.Name {
 struct MainView: View {
     enum Step: String, CaseIterable {
         case photos = "Photos", capture = "Reconstruction"
-        case manualScale = "Manual Scale", scale = "Auto Scale", tools = "Tools"
+        case viewer = "Viewer", scale = "Auto Scale", tools = "Tools"
+
+        var shortcut: KeyEquivalent {
+            switch self {
+            case .photos: "1"
+            case .capture: "2"
+            case .viewer: "3"
+            case .scale: "4"
+            case .tools: "5"
+            }
+        }
 
         var symbol: String {
             switch self {
             case .photos: "photo.stack"
             case .capture: "cube.transparent"
-            case .manualScale: "ruler"
+            case .viewer: "view.3d"
             case .scale: "qrcode.viewfinder"
             case .tools: "wrench.and.screwdriver"
             }
@@ -23,10 +33,33 @@ struct MainView: View {
     }
     enum Tool: String, CaseIterable {
         case rename = "OBJ Renamer", structure = "Folder Structure", bone = "Bone Folder", readme = "README Generator", upload = "Dataverse Upload", markers = "Print QR markers"
+        var symbol: String {
+            switch self {
+            case .rename: "pencil.line"
+            case .structure: "folder.badge.gearshape"
+            case .bone: "folder.badge.plus"
+            case .readme: "doc.text"
+            case .upload: "icloud.and.arrow.up"
+            case .markers: "qrcode"
+            }
+        }
     }
-    @State private var step = Step.photos
-    @State private var tool = Tool.rename
-    @State private var showViewer = true
+    @Observable final class Navigation {
+        var step = Step.photos
+        var tool = Tool.rename
+        var showViewer = true
+
+        func openTool(_ entry: Tool) {
+            tool = entry
+            step = .tools
+        }
+    }
+    @State var navigation = Navigation()
+    private var step: Step {
+        get { navigation.step }
+        nonmutating set { navigation.step = newValue }
+    }
+    private var tool: Tool { navigation.tool }
     @StateObject private var photos = PhotoSession()
     @StateObject private var viewer = ViewerViewModel()
     @EnvironmentObject var capture: PhotogrammetryViewModel
@@ -45,17 +78,25 @@ struct MainView: View {
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
-                .disabled(viewer.source == nil)
+                .disabled(!viewer.canExport)
                 .accessibilityIdentifier("viewer.export")
                 Divider().frame(height: 20).padding(.horizontal, 6)
                 ForEach(Step.allCases, id: \.self) { item in
                     let requirement = prerequisite(for: item)
                     Button { step = item } label: {
-                        Label(LocalizedStringKey(item.rawValue), systemImage: item.symbol)
-                            .lineLimit(1)
-                            .fixedSize()
+                        HStack(spacing: 5) {
+                            Label(LocalizedStringKey(item.rawValue), systemImage: item.symbol)
+                                .lineLimit(1)
+                                .fixedSize()
+                            if item == .capture && capture.isProcessing {
+                                Text(capture.progress, format: .percent.precision(.fractionLength(0)))
+                                    .font(.caption.monospacedDigit()).foregroundStyle(Color.accentColor)
+                            }
+                        }
                     }
                     .buttonStyle(WorkspaceTabStyle(selected: item == step))
+                    .keyboardShortcut(item.shortcut, modifiers: .command)
+                    .accessibilityIdentifier("step.\(String(describing: item))")
                     .accessibilityAddTraits(item == step ? .isSelected : [])
                     .disabled(requirement != nil)
                     .help(requirement ?? LocalizedStringKey(item.rawValue))
@@ -72,28 +113,27 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 920, minHeight: 650)
-        .inspector(isPresented: $showViewer) {
+        .inspector(isPresented: Binding(
+            get: { navigation.showViewer && step != .viewer },
+            set: { if step != .viewer { navigation.showViewer = $0 } }
+        )) {
             ViewerTabView(model: viewer)
                 .inspectorColumnWidth(min: 450, ideal: 680, max: 1000)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { showViewer.toggle() } label: {
+                Button { navigation.showViewer.toggle() } label: {
                     Label("Viewer", systemImage: "sidebar.right")
                 }
                 .accessibilityIdentifier("viewer.toggle")
+                .disabled(step == .viewer)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openDataverseUpload)) { _ in tool = .upload; step = .tools }
+        .onReceive(NotificationCenter.default.publisher(for: .openDataverseUpload)) { _ in navigation.openTool(.upload) }
         .onReceive(NotificationCenter.default.publisher(for: .openModel)) { note in open(note, automatic: false) }
         .onReceive(NotificationCenter.default.publisher(for: .autoScaledModel)) { note in open(note, automatic: true) }
-        .onChange(of: step) {
-            let manual = step == .manualScale
-            if manual { showViewer = true }
-            viewer.setManualMode(manual)
-        }
-        .onChange(of: viewer.source) {
-            guard let url = viewer.source else { return }
+        .onChange(of: viewer.sourceRevision) {
+            guard let url = viewer.source else { scale.objURL = nil; return }
             if url.pathExtension.lowercased() == "obj" { scale.setOBJ(url: url) }
             else { scale.objURL = nil }
             let folder = url.deletingLastPathComponent()
@@ -117,17 +157,31 @@ struct MainView: View {
                 PhotoReview(session: photos)
             case .capture:
                 PhotogrammetryTabView(viewModel: capture).environmentObject(photos)
-            case .manualScale: ManualScaleView(model: viewer)
+            case .viewer: ViewerTabView(model: viewer)
             case .scale: AutoScaleTabView()
             case .tools:
-                VStack(alignment: .leading, spacing: 0) {
-                    Picker("Tools", selection: $tool) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 6) {
                         ForEach(Tool.allCases, id: \.self) { entry in
-                            Text(LocalizedStringKey(entry.rawValue)).tag(entry)
+                            Button { navigation.openTool(entry) } label: {
+                                Label(LocalizedStringKey(entry.rawValue), systemImage: entry.symbol)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 9)
+                                    .contentShape(Rectangle())
+                                    .background(tool == entry ? Color.accentColor.opacity(0.16) : .clear,
+                                                in: RoundedRectangle(cornerRadius: 7))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("tool.\(String(describing: entry))")
+                            .accessibilityAddTraits(tool == entry ? .isSelected : [])
                         }
+                        Spacer()
                     }
-                    .labelsHidden()
                     .padding(12)
+                    .frame(width: 206)
+                    .background(.bar)
                     Divider()
                     Group {
                         switch tool {
@@ -156,7 +210,7 @@ struct MainView: View {
     private func open(_ note: Notification, automatic: Bool) {
         if let url = note.object as? URL {
             viewer.open(url, automatic: automatic)
-            showViewer = true
+            step = .viewer
         }
     }
 }

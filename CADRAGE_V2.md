@@ -129,3 +129,39 @@ Il intègre également deux axes complémentaires validés le 24 novembre 2026 :
 - Vérifier la distinction entre les données temporaires de session, les préférences persistantes et les fichiers enregistrés par l'utilisateur.
 - Vérifier la compatibilité sur macOS 15.2 et la mise à jour du README.
 
+## Suivi du portefeuille IPHES
+
+**Usage attendu.** Reconstruire un objet, le mettre à l’échelle, vérifier le modèle et préparer sa documentation.
+
+**Statut.** En cours
+
+**Phase métier.** Développement de la version 2
+
+<!-- logo-portefeuille: integrated-photogrammetry-assistant/logo.png -->
+
+**Point du 8 décembre 2026.** Les décisions fonctionnelles du 24 novembre 2026 cadrent la V2. Sa mise à disposition reste à confirmer.
+
+**Point du 14 décembre 2026.** La V2 est largement implémentée sur la branche `exp`, sans recette complète ni mise à disposition confirmée. Les tests unitaires natifs et le test synthétique du Viewer passent ; la reconstruction réelle, l’impression physique des repères, les tests d’interface et macOS 15.2 restent à vérifier. [Détail de l’état](STATUS.md).
+
+**Revue du cadrage du 14 décembre 2026.** Brice confirme les décisions suivantes :
+- Un objet à la fois, sans structure de dossiers imposée ; étapes disponibles librement accessibles.
+- Session temporaire ; conservation des fichiers enregistrés et des préférences d’analyse et de reconstruction.
+- Photos conservées à leur emplacement, ajoutables à tout moment ; détection du flou et des zones trop claires ou sombres, avec seuils réglables, désélection automatique configurable et sélection manuelle.
+- Options de reconstruction visibles et mémorisées ; ouverture automatique du résultat dans le Viewer.
+- Viewer intégré, ouvrable directement sur un modèle externe ; calibration manuelle ou automatique par repère QR. La calibration manuelle accepte une ou plusieurs distances en centimètres, l’annulation avant enregistrement et la recalibration.
+- Orientation libre ou précise selon X, Y et Z ; choix entre remplacement et nouvelle version lors de l’enregistrement des modifications.
+- Maintien des vues orthographiques, planches multivues, coupes, profils et silhouettes, avec échelle graphique pour les modèles calibrés ; maintien des formats OBJ, GLB/glTF, PLY, STL, USDZ et 3MF et des avertissements de perte.
+- Maintien de tous les outils complémentaires existants et des planches de repères QR, accessibles indépendamment du parcours principal.
+
+**Priorité confirmée le 14 décembre 2026.** Faire évoluer l’interface et le parcours utilisateur avant la recette complète. Commencer par faciliter la mesure et la calibration dans le Viewer : commandes directement accessibles dans un panneau permanent à côté du modèle, regroupées par mode avec un accès rapide à chacun. Brice a demandé une implémentation et des tests directs. Les autres dispositions du cadrage restent en vigueur ; leur confirmation individuelle n’a pas été recueillie lors de cet échange.
+
+**Avancée du 14 décembre 2026.** Le panneau latéral du Viewer donne désormais accès directement aux modes navigation, mesure, calibration et rotation ; les commandes de calibration apparaissent dans leur mode. Compilation macOS et test automatisé du Viewer réussis. L’essai ergonomique dans l’application reste à réaliser.
+
+**Version candidate 2.1.0 du 14 décembre 2026.** Application universelle disponible localement dans `~/Applications/IPA 2.1.0/`. La revue des photos propose filtres, sélection groupée et analyse parallèle. Le Viewer peut occuper toute la fenêtre. Les références sont vérifiables et modifiables dans le panneau, avec un aperçu avant export des illustrations. Deux reconstructions de 166 photos suivies de l’ouverture du résultat ont réussi. L’essai du panneau sur un modèle osseux texturé et les limites de validation sont consignés dans [STATUS.md](STATUS.md).
+
+**Version candidate 2.2.0 du 14 décembre 2026.** Installée localement dans `~/Applications/IPA 2.2.0/`. Revue des originaux avec Coup d’œil, seuils actualisés en mémoire, sélection réversible, raccourcis de navigation et accès direct aux six outils. Le Viewer affiche l’écart des références et les dimensions après calibration. L’essai réel a produit un OBJ texturé avec compression JPEG à partir de 166 photos. Sur les quatre planches numériques, 73 repères sur 80 ont été détectés en mode automatique et 80 sur 80 par tuiles. Ces chiffres restent à confirmer sur des acquisitions physiques. [Résultats et limites](STATUS.md).
+
+**Prochaines étapes.**
+- Brice et développement · Vérifier en session interactive la navigation complète et les boîtes de dialogue système. Le lanceur XCUITest a été bloqué par l’authentification macOS.
+- Brice · Vérifier le tirage du repère à 100 % et la calibration sur un objet de dimensions connues.
+- Développement · Vérifier le fonctionnement sur macOS 15.2 et sur Intel dès qu’un environnement est disponible. Préparer la diffusion après recette.

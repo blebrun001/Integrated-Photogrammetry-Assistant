@@ -37,11 +37,12 @@ struct AutoScaleTabView: View {
         .frame(minWidth: 720, minHeight: 600)
         .alert("Apply scale factor?", isPresented: $confirmScale) {
             Button("Cancel", role: .cancel) {}
-            Button("Apply") { viewModel.scale(overwrite: replace) }
+            Button("Apply", role: replace ? .destructive : nil) { viewModel.scale(overwrite: replace) }
         } message: {
-            if let real = viewModel.currentDiagonalValue, let distance = viewModel.uncalibratedDistance {
-                Text("Factor × \((real / distance).formatted())")
-            }
+            Text("Factor × \(viewModel.factorDescription)")
+            Text(viewModel.selectedMarkerSummary)
+            if let file = viewModel.objURL { Text(file.lastPathComponent) }
+            if replace { Text("Overwrite original") }
         }
         .sheet(item: $zoomTarget) { target in
             switch target {
@@ -323,6 +324,9 @@ struct AutoScaleTabView: View {
     private var scalingSection: some View {
         GroupBox(label: Text(NSLocalizedString("Scaling", comment: "Section title for scaling actions"))) {
             VStack(alignment: .leading, spacing: 12) {
+                if viewModel.scaleFactor != nil {
+                    Text("Factor × \(viewModel.factorDescription)").font(.title2.bold()).monospacedDigit()
+                }
                 Text(viewModel.selectedMarkerSummary)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
@@ -331,12 +335,12 @@ struct AutoScaleTabView: View {
                     Button(NSLocalizedString("Create new file (_scaled)", comment: "Button to save scaled copy")) {
                         replace = false; confirmScale = true
                     }
-                    .disabled(viewModel.uncalibratedDistance == nil || viewModel.isProcessing || !viewModel.isDiagonalInputValid)
+                    .disabled(viewModel.scaleFactor == nil || viewModel.isProcessing)
 
-                    Button(NSLocalizedString("Overwrite original", comment: "Button to overwrite the original file")) {
+                    Button("Overwrite original", role: .destructive) {
                         replace = true; confirmScale = true
                     }
-                    .disabled(viewModel.uncalibratedDistance == nil || viewModel.isProcessing || !viewModel.isDiagonalInputValid)
+                    .disabled(viewModel.scaleFactor == nil || viewModel.isProcessing)
                 }
             }
         }

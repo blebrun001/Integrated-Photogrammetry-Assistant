@@ -18,7 +18,7 @@ struct IPAPhotogrammetryApp: App {
 
     var body: some Scene {
         Window("Integrated Photogrammetry Assistant", id: "workspace") {
-            ContentView()
+            MainView()
                 .environmentObject(languageManager)
                 .environmentObject(photogrammetryViewModel)
                 .environmentObject(autoScaleViewModel)
@@ -36,29 +36,4 @@ struct IPAPhotogrammetryApp: App {
     }
 
 
-}
-
-// Intermediate view that manages the splash screen and the transition to the main interface.
-struct ContentView: View {
-    @State private var showLaunchScreen = true
-    
-    var body: some View {
-        Group {
-            if showLaunchScreen {
-                LaunchScreenView()
-                    .onAppear {
-                        print("Splash screen started")
-                        // Splash screen duration: 2 seconds
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                            print("Switching to MainView")
-                            withAnimation {
-                                showLaunchScreen = false
-                            }
-                        }
-                    }
-            } else {
-                MainView() // MainView inherits all the previously injected environment objects.
-            }
-        }
-    }
 }

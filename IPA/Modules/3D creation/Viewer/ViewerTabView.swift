@@ -4,8 +4,18 @@ import UniformTypeIdentifiers
 
 struct ViewerTabView: View {
     @ObservedObject var model: ViewerViewModel
+    @State private var targeted = false
+
     var body: some View {
-        if let source = model.source {
+        surface
+            .contentShape(Rectangle())
+            .dropDestination(for: URL.self) { urls, _ in
+                model.acceptDrop(urls)
+            } isTargeted: { targeted = $0 }
+    }
+
+    @ViewBuilder private var surface: some View {
+        if let source = model.pending ?? model.source {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Label(source.lastPathComponent, systemImage: "cube")
@@ -15,6 +25,7 @@ struct ViewerTabView: View {
                         Text(model.status).font(.callout).foregroundStyle(.secondary)
                             .lineLimit(2).textSelection(.enabled)
                     }
+                    if model.pending != nil { ProgressView().controlSize(.small) }
                     openButton
                 }.padding(.horizontal, 18).padding(.vertical, 10)
                 Divider()
@@ -23,9 +34,11 @@ struct ViewerTabView: View {
         } else {
             WorkspacePlaceholder(
                 symbol: "view.3d",
-                title: "Open a 3D model to begin.",
-                detail: Text(verbatim: ViewerViewModel.formats.map { $0.uppercased() }.joined(separator: " · "))
+                title: "Drop a 3D model here",
+                detail: Text(verbatim: ViewerViewModel.formats.map { $0.uppercased() }.joined(separator: " · ")),
+                dropTargeted: targeted
             ) {
+                if !model.status.isEmpty { Text(model.status).textSelection(.enabled) }
                 openButton.buttonStyle(.borderedProminent)
             }
             .padding(22)

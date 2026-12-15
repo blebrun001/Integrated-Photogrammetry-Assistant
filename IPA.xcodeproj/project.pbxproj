@@ -432,7 +432,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.bricelebrun.ipa;
 				PRODUCT_MODULE_NAME = IPA;
 				PRODUCT_NAME = "Integrated Photogrammetry Assistant";
@@ -477,7 +477,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = org.bricelebrun.ipa;
 				PRODUCT_MODULE_NAME = IPA;
 				PRODUCT_NAME = "Integrated Photogrammetry Assistant";

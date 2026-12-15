@@ -27,13 +27,13 @@
 body { margin: 0; display: flex; height: 100vh; color: var(--ink); }
 main { flex: 1; min-width: 0; position: relative; background: #383d43; }
 canvas { display: block; width: 100%; height: 100%; }
-aside { width: 254px; padding: 16px; overflow: auto; background: var(--panel); }
+aside { flex: 0 0 clamp(192px, 32vw, 270px); padding: 16px; overflow: auto; background: var(--panel); }
 fieldset { border: 0; border-bottom: 1px solid var(--line); padding: 0 0 14px; margin: 0 0 14px; min-width: 0; }
 fieldset:last-child { border-bottom: 0; margin-bottom: 0; }
 legend { font-weight: 650; font-size: 14px; padding: 0 0 6px; }
 label { display: block; margin: 5px 0; }
 button, input, select { color: var(--ink); font: inherit; }
-select, button, input[type=number] {
+select, button, input[type=number], #length {
   background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
   min-height: 29px; padding: 3px 7px; margin: 3px 0;
 }
@@ -45,7 +45,33 @@ button:disabled { opacity: .55; cursor: default; }
 #axes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #axes label { margin: 0; font-variant-numeric: tabular-nums; }
 #axes input { width: 100%; }
-#length { width: 72px; }
+#length { width: 86px; }
+#fit { position:absolute; top:12px; left:12px; box-shadow:0 1px 5px #0003 }
+#segment { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#segment line { stroke:#ffb839; stroke-width:2; filter:drop-shadow(0 1px 1px #111); }
+#extents { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#history { display:flex; flex-wrap:wrap; gap:5px; }
+#history button { flex:auto; }
+#spread { font-variant-numeric:tabular-nums; }
+#refs button:first-child { overflow-wrap:anywhere; text-align:left; }
+#reading { font-size:16px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums }
+#refs { padding:0; max-height:130px; overflow:auto; margin:4px 0; }
+#refs li { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums }
+dialog { max-width:94vw; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px; }
+dialog::backdrop { background:#111a; }
+dialog img { display:block; max-width:86vw; max-height:72vh; margin-bottom:10px; }
+dialog footer { display:flex; align-items:center; gap:10px; }
+dialog output { flex:1; margin:0; }
+#apply, #save, #preview, #illustrate { width:100% }
+#apply:enabled { background:var(--focus); color:var(--surface) }
+#calibration { border-left:3px solid var(--muted); padding-left:7px; }
+#calibration.active { border-color:#14a684 }
+#status:empty { display:none }
+@media(max-width:600px) { aside { padding:10px } #panel #modes { grid-template-columns:1fr } }
+
+#modes { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+#modes button { margin: 0; text-align: center; }
+#modes button[aria-pressed="true"] { background: var(--focus); color: var(--surface); border-color: var(--focus); }
 output, #hint { display: block; margin: 6px 0 0; color: var(--muted); }
 #hint:empty { display: none; }
 #status {
@@ -53,10 +79,11 @@ output, #hint { display: block; margin: 6px 0 0; color: var(--muted); }
   padding: 5px 10px; border-radius: 6px; max-width: calc(100% - 24px); pointer-events: none;
 }
 [hidden] { display: none !important; }
-</style></head><body><main><canvas id="viewport"></canvas><output id="status" role="status">Open a 3D model to begin.</output></main>
-<aside hidden id="panel"><fieldset><legend id="display-label">Display</legend><select id="display" aria-labelledby="display-label"><option>Texture</option><option>Solid</option><option>Wireframe</option><option>Texture + wireframe</option></select><output id="calibration"></output></fieldset>
-<fieldset><legend id="tool-label">Interaction</legend><select id="tool" aria-labelledby="tool-label"><option>Orbit camera</option><option>Measure distance</option><option hidden>Calibrate</option><option>Rotate model</option></select><p id="hint"></p><div id="reference" hidden><label>Reference <input type="number" id="length" min="0" step="any"> cm</label><button id="add">Add reference</button><output id="count"></output><button id="apply">Apply calibration</button></div></fieldset>
-<fieldset><legend>Model rotation (°)</legend><div id="axes"></div><button id="undo">Undo edit</button></fieldset>
+</style></head><body><main><canvas id="viewport"></canvas><svg id="segment" hidden><line/></svg><button hidden id="fit">Fit model</button><output id="status" role="status">Open a 3D model to begin.</output></main>
+<aside hidden id="panel"><fieldset><legend id="display-label">Display</legend><select id="display" aria-labelledby="display-label"><option>Texture</option><option>Solid</option><option>Wireframe</option><option>Texture + wireframe</option></select><output id="calibration"></output><output id="extents" hidden></output></fieldset>
+<fieldset><legend id="tool-label">Interaction</legend><div id="modes" role="group" aria-labelledby="tool-label"><button type="button" data-mode="Orbit camera" aria-pressed="true">Orbit camera</button><button type="button" data-mode="Measure distance" aria-pressed="false">Measure distance</button><button type="button" data-mode="Calibrate" aria-pressed="false">Calibrate</button><button type="button" data-mode="Rotate model" aria-pressed="false">Rotate model</button></div><select id="tool" hidden aria-labelledby="tool-label"><option>Orbit camera</option><option>Measure distance</option><option>Calibrate</option><option>Rotate model</option></select><p id="hint"></p><div id="measurement" hidden><output id="reading"></output><button id="back">Remove last point</button></div><div id="reference" hidden><label>Reference <input type="text" inputmode="decimal" id="length" autocomplete="off"> cm</label><button id="add">Add reference</button><output id="count"></output><ul id="refs"></ul><output id="mean"></output><output id="spread"></output><button id="apply">Apply calibration</button></div></fieldset>
+<fieldset id="rotation" hidden><legend>Model rotation (°)</legend><div id="axes"></div></fieldset><fieldset id="history"><button id="undo">Undo edit</button><button id="redo">Redo edit</button></fieldset>
 <fieldset><legend id="format-label">Save model</legend><select id="format" aria-labelledby="format-label"></select> <button id="save">Save as…</button></fieldset>
-<fieldset><legend id="doc-label">Scientific illustration</legend><select id="doc" aria-labelledby="doc-label"><option>Orthographic view</option><option>Multiview plate</option><option>Cross section</option><option>Silhouette</option><option>Profile</option></select><label for="direction">View direction</label><select id="direction"><option>Front</option><option>Side</option><option>Top</option></select><label id="sliceLabel" hidden>Section position <input type="range" id="slice" value="50" min="1" max="99"></label><label><input type="checkbox" id="bar" checked> Scale bar (cm)</label><button id="illustrate">Export PNG…</button></fieldset></aside>
+<fieldset><legend id="doc-label">Scientific illustration</legend><select id="doc" aria-labelledby="doc-label"><option>Orthographic view</option><option>Multiview plate</option><option>Cross section</option><option>Silhouette</option><option>Profile</option></select><label for="direction">View direction</label><select id="direction"><option>Front</option><option>Side</option><option>Top</option></select><label id="sliceLabel" hidden>Section position <input type="range" id="slice" value="50" min="1" max="99"></label><label><input type="checkbox" id="bar" checked> Scale bar (cm)</label><label for="resolution">Pixels per view</label><select id="resolution"><option value="1200">1200 × 1200</option><option value="2400">2400 × 2400</option></select><button id="preview">Preview</button><button id="illustrate">Export PNG…</button></fieldset></aside>
+<dialog id="proof" aria-labelledby="doc-label"><img id="proofImage" alt=""><footer><output id="dimensions"></output><button id="closeProof">Close</button><button id="saveProof">Export PNG…</button></footer></dialog>
 <script src="viewer.js"></script></body></html>

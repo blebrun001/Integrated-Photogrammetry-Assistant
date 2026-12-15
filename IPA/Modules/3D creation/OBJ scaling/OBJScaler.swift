@@ -1,5 +1,5 @@
 //  OBJScaler.swift
-//  Scales the vertices and normals of a .obj 3D model file using a given factor.
+//  Scales the vertices of a .obj 3D model file using a given factor.
 
 import Foundation
 
@@ -15,64 +15,45 @@ public class OBJScaler {
     // - Returns: URL of the resulting scaled OBJ file.
     public func scaleOBJ(file: URL, uncalibrated: Double, real: Double, overwrite: Bool) throws -> URL {
         let scaleFactor = real / uncalibrated
-        let fileManager = FileManager.default
-        
-        print("Scaling of OBJ file: \(file.lastPathComponent)")
-        print("Applied scaling factor: \(scaleFactor)")
-        
-        // Verify that the file exists on disk
-        guard fileManager.fileExists(atPath: file.path) else {
-            throw NSError(domain: "OBJScaler", code: 0, userInfo: [NSLocalizedDescriptionKey: NSLocalizedString("File not found.", comment: "Error when OBJ file is missing")])
+        guard real.isFinite, real > 0 else { throw AutoScaleError.invalidRealWorldValue }
+        guard uncalibrated > 0, scaleFactor.isFinite, scaleFactor > 0 else {
+            throw AutoScaleError.invalidUncalibratedDistance
         }
-        
-        // read obj content
-        let originalContent = try String(contentsOf: file, encoding: .utf8)
-        let lines = originalContent.split(separator: "\n", omittingEmptySubsequences: false)
-        
-        var scaledLines: [String] = []
-        for line in lines {
-            // use only lines "v " et "vn "
-            if line.hasPrefix("v ") {
-                let components = line.split(separator: " ")
-                if components.count >= 4 {
-                    // Parse x, y, z
-                    guard let x = Double(components[1]),
-                          let y = Double(components[2]),
-                          let z = Double(components[3]) else {
-                        scaledLines.append(String(line))
-                        continue
+        let input = try String(contentsOf: file, encoding: .utf8)
+        var output = Data()
+        output.reserveCapacity(input.utf8.count)
+        var vertexCount = 0
+        for line in input.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = line.drop(while: \.isWhitespace)
+            if trimmed.first == "v", trimmed.dropFirst().first?.isWhitespace == true {
+                let fields = trimmed.split(maxSplits: 4, whereSeparator: \.isWhitespace)
+                guard fields.count >= 4 else { throw CocoaError(.fileReadCorruptFile) }
+                var vertex = "v"
+                for field in fields[1...3] {
+                    guard let value = Double(field), (value * scaleFactor).isFinite else {
+                        throw CocoaError(.fileReadCorruptFile)
                     }
-                    let newX = x * scaleFactor
-                    let newY = y * scaleFactor
-                    let newZ = z * scaleFactor
-                    let prefix = components[0]  // "v" ou "vn"
-                    scaledLines.append((["\(prefix)", "\(newX)", "\(newY)", "\(newZ)"] + components.dropFirst(4).map(String.init)).joined(separator: " "))
-                } else {
-                    scaledLines.append(String(line))
+                    vertex += " \(value * scaleFactor)"
                 }
+                if fields.count == 5 { vertex += " " + fields[4] }
+                output.append(contentsOf: vertex.utf8)
+                vertexCount += 1
             } else {
-                scaledLines.append(String(line))
+                output.append(contentsOf: line.utf8)
             }
+            output.append(10)
         }
-        
-        let newOBJContent = scaledLines.joined(separator: "\n")
-        
-        // if overwrite is true, erase existing content
-        let destination: URL
+        guard vertexCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
         if overwrite {
-            try newOBJContent.write(to: file, atomically: true, encoding: .utf8)
-            destination = file
-        } else {
-            //if not, create a new file (ex: "scaled_myfile.obj")
-            let newFileName = "scaled_" + file.lastPathComponent
-            var newFileURL = file.deletingLastPathComponent().appendingPathComponent(newFileName)
-            if fileManager.fileExists(atPath: newFileURL.path) {
-                newFileURL = file.deletingLastPathComponent().appendingPathComponent("scaled_" + UUID().uuidString + "_" + file.lastPathComponent)
-            }
-            try newOBJContent.write(to: newFileURL, atomically: true, encoding: .utf8)
-            destination = newFileURL
+            try output.write(to: file, options: .atomic)
+            return file
         }
-
+        let folder = file.deletingLastPathComponent()
+        var destination = folder.appendingPathComponent("scaled_" + file.lastPathComponent)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            destination = folder.appendingPathComponent("scaled_\(UUID().uuidString)_" + file.lastPathComponent)
+        }
+        try output.write(to: destination, options: .withoutOverwriting)
         return destination
     }
 }
