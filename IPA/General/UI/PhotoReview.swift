@@ -4,7 +4,6 @@ import QuickLook
 struct PhotoReview: View {
     @ObservedObject var session: PhotoSession
     let chooseModel: () -> Void
-    let configure: () -> Void
     let markers: () -> Void
     @State private var preview: URL?
     @State private var confirmClear = false
@@ -37,6 +36,10 @@ struct PhotoReview: View {
                 Spacer()
                 if session.imports > 0 { ProgressView().controlSize(.small) }
                 if !session.photos.isEmpty {
+                    Button("Clear photo list…", systemImage: "trash", role: .destructive) {
+                        confirmClear = true
+                    }
+                    .accessibilityIdentifier("photos.clearAll")
                     Button("Add photos…", systemImage: "plus", action: choosePhotos)
                 }
             }
@@ -77,8 +80,6 @@ struct PhotoReview: View {
                         Button("Deselect visible") { session.select(indices, enabled: false) }.disabled(indices.isEmpty)
                         Button("Use automatic selection") { session.select(indices, enabled: nil) }
                             .disabled(indices.isEmpty)
-                        Divider()
-                        Button("Clear photo list…", role: .destructive) { confirmClear = true }
                     }.fixedSize()
                 }
                 if session.isAnalyzing { ProgressView(value: session.progress) }
@@ -86,14 +87,9 @@ struct PhotoReview: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                         ForEach(indices, id: \.self) { index in
                             let item = session.photos[index]
-                            PhotoTile(photo: item) { session.select([index], enabled: $0) }
-                                .disabled(item.unreadable)
-                                .overlay(alignment: .topTrailing) {
-                                    Button("Inspect original", systemImage: "magnifyingglass") { preview = item.id }
-                                        .labelStyle(.iconOnly)
-                                        .help("Inspect original")
-                                        .padding(6)
-                                }
+                            PhotoTile(photo: item, inspect: { preview = item.id }) {
+                                session.select([index], enabled: $0)
+                            }
                         }
                     }.padding(3)
                 }
@@ -118,9 +114,6 @@ struct PhotoReview: View {
                     Spacer()
                     if count >= 2 {
                         Label(count.formatted(), systemImage: "photo.stack")
-                        Button("Configure reconstruction", systemImage: "chevron.right", action: configure)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(session.isAnalyzing || session.imports > 0)
                     }
                 }
             }
@@ -188,21 +181,28 @@ struct PhotoReview: View {
 
 private struct PhotoTile: View {
     let photo: PhotoItem
+    let inspect: () -> Void
     let select: (Bool) -> Void
 
     var body: some View {
-        Toggle(isOn: Binding(get: { photo.selected }, set: select)) {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: inspect) {
                 ZStack {
                     Rectangle().fill(.quaternary)
                     if let thumb = photo.preview {
-                        Image(nsImage: thumb).resizable().scaledToFit()
+                        Image(nsImage: thumb).resizable().scaledToFill()
                     } else {
                         Image(systemName: "photo").font(.title).foregroundStyle(.secondary)
                     }
                 }
                 .frame(height: 104)
+                .clipped()
                 .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Inspect original")
+            .help("Inspect original")
+            Toggle(isOn: Binding(get: { photo.selected }, set: select)) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Image(systemName: photo.selected ? "checkmark.square.fill" : "square")
@@ -217,18 +217,19 @@ private struct PhotoTile: View {
                     }
                 }.padding(9)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(photo.selected ? Color.accentColor.opacity(0.65) : Color(nsColor: .separatorColor))
-            }
-            .contentShape(Rectangle())
+            .toggleStyle(.button)
+            .buttonStyle(.plain)
+            .disabled(photo.unreadable)
+            .accessibilityIdentifier("photo.\(photo.id.lastPathComponent)")
         }
-        .toggleStyle(.button)
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("photo.\(photo.id.lastPathComponent)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(photo.selected ? Color.accentColor.opacity(0.65) : Color(nsColor: .separatorColor))
+                .allowsHitTesting(false)
+        }
         .help(photo.id.path)
     }
 }

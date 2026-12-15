@@ -145,7 +145,7 @@ struct MainView: View {
             switch step {
             case .photos:
                 PhotoReview(session: photos, chooseModel: chooseModel,
-                            configure: { step = .capture }, markers: { navigation.openTool(.markers) })
+                            markers: { navigation.openTool(.markers) })
             case .capture:
                 PhotogrammetryTabView(viewModel: capture, review: { step = .photos }).environmentObject(photos)
             case .viewer:
